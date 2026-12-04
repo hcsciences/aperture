@@ -7,6 +7,19 @@
 # General application configuration
 import Config
 
+config :aperture, :scopes,
+  user: [
+    default: true,
+    module: Aperture.Accounts.Scope,
+    assign_key: :current_scope,
+    access_path: [:user, :id],
+    schema_key: :user_id,
+    schema_type: :id,
+    schema_table: :users,
+    test_data_fixture: Aperture.AccountsFixtures,
+    test_setup_helper: :register_and_log_in_user
+  ]
+
 config :aperture,
   ecto_repos: [Aperture.Repo],
   generators: [timestamp_type: :utc_datetime]
