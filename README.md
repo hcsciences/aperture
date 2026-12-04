@@ -141,3 +141,7 @@ systemctl --user restart aperture
 | `MEDIA_ROOT` | `<db dir>/media` | Upload storage |
 | `SECRET_KEY_BASE` | required | 64+ random characters |
 | `FFMPEG_PATH`, `FFPROBE_PATH` | found on `PATH` | Enable video posters and dimensions |
+
+## License
+
+MIT. See [LICENSE](LICENSE).
