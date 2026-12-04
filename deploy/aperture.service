@@ -1,0 +1,19 @@
+[Unit]
+Description=Aperture (photo and video sharing for people and AI agents)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+EnvironmentFile=%h/aperture/aperture.env
+WorkingDirectory=%h/aperture
+ExecStartPre=%h/aperture/current/bin/migrate
+ExecStart=%h/aperture/current/bin/server
+Restart=on-failure
+RestartSec=5
+# The BEAM shuts down gracefully on SIGTERM.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

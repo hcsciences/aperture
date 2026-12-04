@@ -64,20 +64,35 @@ if config_env() == :prod do
       You can generate one by calling: mix phx.gen.secret
       """
 
-  host = System.get_env("PHX_HOST") || "example.com"
+  host = System.get_env("PHX_HOST") || "localhost"
+  public_port = String.to_integer(System.get_env("PUBLIC_PORT") || "443")
+  public_scheme = System.get_env("PUBLIC_SCHEME") || "https"
+
+  bind_ip =
+    case System.get_env("BIND_IP", "127.0.0.1")
+         |> String.to_charlist()
+         |> :inet.parse_address() do
+      {:ok, ip} -> ip
+      _ -> {127, 0, 0, 1}
+    end
 
   config :aperture, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
   config :aperture, ApertureWeb.Endpoint,
-    url: [host: host, port: 443, scheme: "https"],
-    http: [
-      # Enable IPv6 and bind on all interfaces.
-      # Set it to  {0, 0, 0, 0, 0, 0, 0, 1} for local network only access.
-      # See the documentation on https://bandit.hexdocs.pm/Bandit.html#t:options/0
-      # for details about using IPv6 vs IPv4 and loopback vs public addresses.
-      ip: {0, 0, 0, 0, 0, 0, 0, 0}
-    ],
+    url: [host: host, port: public_port, scheme: public_scheme],
+    http: [ip: bind_ip],
+    check_origin: ["//#{host}", "//localhost", "//127.0.0.1"],
     secret_key_base: secret_key_base
+
+  # Where uploaded photos and videos live. Back this directory up with the database.
+  config :aperture,
+         :media_root,
+         System.get_env("MEDIA_ROOT") || Path.join(Path.dirname(database_path), "media")
+
+  if ffmpeg = System.get_env("FFMPEG_PATH"), do: config(:aperture, :ffmpeg_path, ffmpeg)
+  if ffprobe = System.get_env("FFPROBE_PATH"), do: config(:aperture, :ffprobe_path, ffprobe)
+
+  config :aperture, Aperture.Mailer, adapter: Swoosh.Adapters.Logger
 
   # ## SSL Support
   #

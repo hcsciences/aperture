@@ -11,7 +11,8 @@ defmodule Aperture.MixProject do
       aliases: aliases(),
       deps: deps(),
       compilers: [:phoenix_live_view] ++ Mix.compilers(),
-      listeners: [Phoenix.CodeReloader]
+      listeners: [Phoenix.CodeReloader],
+      releases: [aperture: [include_executables_for: [:unix], steps: [:assemble, :tar]]]
     ]
   end
 

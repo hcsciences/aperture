@@ -1,0 +1,12 @@
+_build
+deps
+.elixir_ls
+node_modules
+uploads
+tmp
+*.db
+*.db-*
+deploy/out
+priv/static/assets
+priv/static/cache_manifest.json
+.git

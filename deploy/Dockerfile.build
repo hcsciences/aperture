@@ -1,0 +1,33 @@
+# Builds a linux/amd64 release tarball for the Ubuntu 26.04 VPS.
+#   docker build --platform linux/amd64 -f deploy/Dockerfile.build --output deploy/out .
+ARG BUILDER_IMAGE=hexpm/elixir:1.20.5-erlang-29.1.3-ubuntu-resolute-20261123
+
+FROM ${BUILDER_IMAGE} AS build
+RUN apt-get update -y && apt-get install -y build-essential git curl ca-certificates \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+ENV MIX_ENV=prod
+# The JIT needs single-mapped memory when the build runs under amd64 emulation
+# (for example Docker on Apple Silicon). Harmless on native amd64.
+ENV ERL_FLAGS="+JMsingle true"
+RUN mix local.hex --force && mix local.rebar --force
+
+COPY mix.exs mix.lock ./
+RUN mix deps.get --only prod
+RUN mkdir config
+COPY config/config.exs config/prod.exs config/
+RUN mix deps.compile
+
+COPY priv priv
+COPY lib lib
+COPY assets assets
+# Compile first: esbuild bundles the colocated hooks that compilation emits.
+RUN mix compile
+RUN mix assets.setup && mix assets.deploy
+COPY config/runtime.exs config/
+COPY rel rel
+RUN mix release
+
+FROM scratch AS export
+COPY --from=build /app/_build/prod/aperture-*.tar.gz /
