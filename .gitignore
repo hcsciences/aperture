@@ -47,3 +47,6 @@ npm-debug.log
 *.db-shm
 *.db-wal
 /deploy/out/
+
+# Local cache from the impeccable design checker
+/.impeccable/hook.cache.json
