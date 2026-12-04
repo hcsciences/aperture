@@ -562,7 +562,9 @@ defmodule Aperture.Media do
                  "-q:v",
                  "3",
                  tmp
-               ], stderr_to_stdout: true) do
+               ],
+               stderr_to_stdout: true
+             ) do
           {_, 0} -> store_poster({:file, tmp}, base)
           _ -> nil
         end

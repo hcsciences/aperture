@@ -60,7 +60,7 @@ defmodule ApertureWeb.DocsHTML do
            "media": [{"url": "https://example.com/sunset.jpg", "alt_text": "Sunset over the bay"}]}'
 
     # Backdate a post to a summer day in 2019
-    curl -X PATCH <%= @base %>/api/v1/posts/42/date \
+    curl -X POST <%= @base %>/api/v1/posts/42/date \
       -H "Authorization: Bearer apt_…" -H "Content-Type: application/json" \
       -d '{"display_at": "2019-07-04"}'</code></pre>
           <p class="max-w-2xl text-sm text-muted">

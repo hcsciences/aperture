@@ -5,7 +5,7 @@ defmodule Aperture.Accounts.User do
   @account_types ~w(personal creator business agent)
   @reserved_usernames ~w(accounts api admin direct explore reels stories p reel create
     notifications saved developers mcp users media assets live dev settings about help
-    login logout signup register search tags locations archive llms.txt robots.txt)
+    login logout signup register search tags locations archive studio favicon.ico llms.txt robots.txt)
 
   @derive {Jason.Encoder,
            only: [

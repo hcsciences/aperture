@@ -27,7 +27,7 @@ defmodule ApertureWeb.SettingsLive do
 
   defp me(socket), do: socket.assigns.current_scope.user
 
-  defp load(socket, :edit) do
+  defp load(socket, :profile) do
     assign(socket,
       page_title: "Edit profile",
       form: to_form(Accounts.change_user_profile(me(socket)))
@@ -184,7 +184,7 @@ defmodule ApertureWeb.SettingsLive do
 
   defp menu_items do
     [
-      {:edit, "Edit profile", "hero-user-circle", ~p"/accounts/edit"},
+      {:profile, "Edit profile", "hero-user-circle", ~p"/accounts/edit"},
       {:privacy, "Privacy", "hero-lock-closed", ~p"/accounts/privacy"},
       {:close_friends, "Close Friends", "hero-star", ~p"/accounts/close-friends"},
       {:blocked, "Blocked", "hero-no-symbol", ~p"/accounts/blocked"},
@@ -204,7 +204,7 @@ defmodule ApertureWeb.SettingsLive do
         </div>
         <div class="min-w-0 max-w-xl">
           <%= case @live_action do %>
-            <% :edit -> %>
+            <% :profile -> %>
               <.edit_profile form={@form} user={@current_scope.user} uploads={@uploads} />
             <% :privacy -> %>
               <.privacy form={@form} />
@@ -253,7 +253,7 @@ defmodule ApertureWeb.SettingsLive do
     <.form for={@form} id="profile-form" phx-change="validate" phx-submit="save" class="mt-6">
       <.input field={@form[:name]} label="Name" maxlength="64" />
       <.input field={@form[:username]} label="Username" autocapitalize="none" maxlength="30" />
-      <.input field={@form[:pronouns]} label="Pronouns" maxlength="40" />
+      <.input field={@form[:pronouns]} label="Pronouns" maxlength="32" />
       <.input field={@form[:website]} type="url" label="Website" placeholder="https://" />
       <.input field={@form[:bio]} type="textarea" label="Bio" maxlength="150" rows="3" />
       <.input

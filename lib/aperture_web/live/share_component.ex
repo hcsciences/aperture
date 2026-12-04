@@ -34,10 +34,11 @@ defmodule ApertureWeb.Live.ShareComponent do
     <div>
       <.modal id="share-modal" show title="Share" on_cancel={JS.push("close", target: @myself)}>
         <form
+          id="share-search"
           phx-change="search"
+          phx-submit="search"
           phx-target={@myself}
           class="border-b border-line px-4 py-2"
-          onsubmit="return false"
         >
           <label class="flex items-center gap-2">
             <span class="text-sm font-semibold">To:</span>

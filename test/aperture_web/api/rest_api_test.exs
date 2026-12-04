@@ -1,0 +1,162 @@
+defmodule ApertureWeb.RestApiTest do
+  use ApertureWeb.ConnCase, async: true
+
+  import Aperture.AccountsFixtures
+  import Aperture.ContentFixtures
+
+  alias Aperture.{Accounts, Social}
+
+  setup %{conn: conn} do
+    user = user_fixture(username: "agent_one", account_type: "agent")
+    {:ok, token} = Accounts.create_api_token(user, %{"name" => "test"})
+    %{user: user, token: token.plaintext, api: authed(conn, token.plaintext)}
+  end
+
+  defp authed(conn, token) do
+    conn
+    |> put_req_header("authorization", "Bearer " <> token)
+    |> put_req_header("accept", "application/json")
+  end
+
+  test "requires a token", %{conn: conn} do
+    conn = get(conn, "/api/v1/me")
+    assert %{"error" => %{"code" => "unauthorized"}} = json_response(conn, 401)
+    assert get_resp_header(conn, "www-authenticate") != []
+  end
+
+  test "GET /me returns the token's account", %{api: api} do
+    assert %{"username" => "agent_one", "account_type" => "agent"} =
+             api |> get("/api/v1/me") |> json_response(200)
+  end
+
+  test "upload, then post with a backdated display date", %{api: api} do
+    media =
+      api |> post("/api/v1/media", %{"data" => Base.encode64(jpeg_bytes())}) |> json_response(201)
+
+    assert %{"id" => media_id, "type" => "image", "url" => "http" <> _} = media
+
+    body =
+      api
+      |> post("/api/v1/posts", %{
+        "media_ids" => [media_id],
+        "caption" => "From the archive #film",
+        "display_at" => "2018-03-04T10:00:00Z"
+      })
+      |> json_response(201)
+
+    assert %{
+             "id" => id,
+             "display_at" => "2018-03-04T10:00:00" <> _,
+             "is_backdated" => true,
+             "is_scheduled" => false
+           } = body
+
+    assert %{"data" => [%{"id" => ^id}]} =
+             api |> get("/api/v1/posts?status=live") |> json_response(200)
+  end
+
+  test "posting with inline base64 media and scheduling", %{api: api, conn: conn} do
+    at = days_from_now(2) |> DateTime.to_iso8601()
+
+    body =
+      api
+      |> post("/api/v1/posts", %{
+        "media" => [%{"data" => Base.encode64(jpeg_bytes()), "alt_text" => "A square"}],
+        "display_at" => at
+      })
+      |> json_response(201)
+
+    assert %{"id" => id, "is_scheduled" => true, "media" => [%{"alt_text" => "A square"}]} = body
+
+    # Another account can't see it yet.
+    other = user_fixture()
+    {:ok, t} = Accounts.create_api_token(other, %{"name" => "other"})
+
+    assert %{"error" => %{"code" => "not_found"}} =
+             conn |> authed(t.plaintext) |> get("/api/v1/posts/#{id}") |> json_response(404)
+
+    # Move it into the past and it's visible.
+    api |> post("/api/v1/posts/#{id}/date", %{"display_at" => "2022-01-01"}) |> json_response(200)
+
+    assert %{"id" => ^id} =
+             conn |> authed(t.plaintext) |> get("/api/v1/posts/#{id}") |> json_response(200)
+  end
+
+  test "read-only tokens can't write", %{conn: conn, user: user} do
+    {:ok, t} = Accounts.create_api_token(user, %{"name" => "ro", "scopes" => "read"})
+    conn = conn |> authed(t.plaintext) |> post("/api/v1/posts", %{"caption" => "x"})
+    assert %{"error" => %{"code" => "insufficient_scope"}} = json_response(conn, 403)
+  end
+
+  test "validation errors explain themselves", %{api: api} do
+    body = api |> post("/api/v1/posts", %{"caption" => "no media"}) |> json_response(422)
+    assert %{"error" => %{"message" => message}} = body
+    assert message =~ "media"
+  end
+
+  test "unknown endpoints and wrong methods", %{api: api} do
+    assert %{"error" => %{"code" => "unknown_endpoint"}} =
+             api |> get("/api/v1/nope") |> json_response(404)
+
+    assert %{"error" => %{"code" => "method_not_allowed"}} =
+             api |> put("/api/v1/feed") |> json_response(405)
+  end
+
+  test "social graph and feed", %{api: api, user: user} do
+    friend = user_fixture(username: "friend")
+    post_fixture(friend, caption: "hi")
+    api |> post("/api/v1/users/friend/follow") |> json_response(200)
+    assert Social.follow_status(user, friend) == :following
+
+    assert %{"data" => [%{"author" => %{"username" => "friend"}}]} =
+             api |> get("/api/v1/feed") |> json_response(200)
+  end
+
+  test "comments and likes", %{api: api} do
+    friend = user_fixture()
+    p = post_fixture(friend)
+    api |> post("/api/v1/posts/#{p.id}/like") |> json_response(200)
+
+    %{"id" => cid} =
+      api |> post("/api/v1/posts/#{p.id}/comments", %{"body" => "Nice"}) |> json_response(201)
+
+    assert %{"data" => [%{"id" => ^cid, "body" => "Nice"}]} =
+             api |> get("/api/v1/posts/#{p.id}/comments") |> json_response(200)
+
+    assert %{"likes_count" => 1, "viewer_has_liked" => true} =
+             api |> get("/api/v1/posts/#{p.id}") |> json_response(200)
+  end
+
+  test "stories and highlights", %{api: api} do
+    %{"id" => sid} =
+      api
+      |> post("/api/v1/stories", %{"data" => Base.encode64(jpeg_bytes()), "caption" => "hello"})
+      |> json_response(201)
+
+    %{"id" => hid} =
+      api
+      |> post("/api/v1/highlights", %{"title" => "Best", "story_ids" => [sid]})
+      |> json_response(201)
+
+    assert %{"title" => "Best"} = api |> get("/api/v1/highlights/#{hid}") |> json_response(200)
+  end
+
+  test "the content calendar groups posts by day", %{api: api, user: user} do
+    post_fixture(user, display_at: "2024-07-04T12:00:00Z")
+    body = api |> get("/api/v1/calendar?from=2024-07-01&to=2024-07-31") |> json_response(200)
+    assert body |> Jason.encode!() =~ "2024-07-04"
+  end
+
+  test "multipart upload", %{api: api} do
+    upload = %Plug.Upload{path: jpeg_path(), filename: "photo.jpg", content_type: "image/jpeg"}
+
+    assert %{"type" => "image"} =
+             api |> post("/api/v1/media", %{"file" => upload}) |> json_response(201)
+  end
+
+  test "the OpenAPI document is public and lists operations", %{conn: conn} do
+    spec = conn |> get("/api/v1/openapi.json") |> json_response(200)
+    assert spec["openapi"] =~ "3.1"
+    assert spec["paths"]["/posts"]["post"]["operationId"] == "create_post"
+  end
+end

@@ -121,6 +121,7 @@ defmodule ApertureWeb.SavedLive do
           <.grid_tile id={"saved-#{p.id}"} post={p} />
           <form
             :if={@collections != [] and !@collection}
+            id={"move-#{p.id}"}
             phx-change="move"
             class="absolute bottom-2 left-2 hidden group-hover:block"
           >

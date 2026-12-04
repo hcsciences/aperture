@@ -4,7 +4,7 @@ defmodule ApertureWeb.CreateLive do
   alias Aperture.{Media, Posts, Stories}
 
   @image_exts ~w(.jpg .jpeg .png .webp .gif .heic .heif .avif)
-  @video_exts ~w(.mp4 .mov .webm .m4v)
+  @video_exts ~w(.mp4 .mov .webm)
 
   @impl true
   def mount(params, _session, socket) do

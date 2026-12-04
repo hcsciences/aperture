@@ -14,8 +14,8 @@ defmodule ApertureWeb.ProfileLive do
         {:ok, assign(socket, not_found: true, page_title: "Not found", profile: nil)}
 
       profile ->
-        if (viewer && Social.blocked_between?(viewer.id, profile.id)) and
-             not Social.blocking?(viewer, profile) do
+        # Someone who blocked the viewer is invisible to them.
+        if viewer && Social.blocking?(profile, viewer) do
           {:ok, assign(socket, not_found: true, page_title: "Not found", profile: nil)}
         else
           {:ok, socket |> assign(not_found: false, menu_open: false) |> load_profile(profile)}
@@ -29,7 +29,7 @@ defmodule ApertureWeb.ProfileLive do
     viewer = viewer(socket)
     profile = Accounts.get_user!(profile.id)
     can_view = Social.can_view_content?(viewer, profile)
-    own? = viewer && viewer.id == profile.id
+    own? = !!(viewer && viewer.id == profile.id)
 
     socket
     |> assign(:profile, profile)

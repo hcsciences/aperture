@@ -42,13 +42,16 @@ defmodule ApertureWeb.Live.Nav do
     }
   end
 
-  defp handle_info(msg, socket)
-       when elem(msg, 0) in [:notification, :inbox_updated] or msg == :notifications_read do
+  defp handle_info({tag, _} = msg, socket) when tag in [:notification, :inbox_updated],
+    do: refresh(msg, socket)
+
+  defp handle_info(:notifications_read = msg, socket), do: refresh(msg, socket)
+  defp handle_info(_msg, socket), do: {:cont, socket}
+
+  defp refresh(_msg, socket) do
     socket = assign(socket, :nav, counts(socket.assigns.current_scope.user))
     if socket.view in @passthrough, do: {:cont, socket}, else: {:halt, socket}
   end
-
-  defp handle_info(_msg, socket), do: {:cont, socket}
 
   defp share_info({:share_closed}, socket), do: {:halt, assign(socket, :share_post, nil)}
 

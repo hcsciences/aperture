@@ -277,7 +277,12 @@ defmodule ApertureWeb.DirectLive do
         title="New message"
         on_cancel={JS.patch(~p"/direct/inbox")}
       >
-        <form phx-change="new_search" class="border-b border-line px-4 py-2" onsubmit="return false">
+        <form
+          id="new-message-search"
+          phx-change="new_search"
+          phx-submit="new_search"
+          class="border-b border-line px-4 py-2"
+        >
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-sm font-semibold">To:</span>
             <span

@@ -267,7 +267,7 @@ defmodule Aperture.Posts do
 
       ids =
         Enum.map(new_tags, fn name ->
-          Repo.insert!(%Hashtag{name: name, inserted_at: now},
+          Repo.insert!(%Hashtag{name: name, posts_count: 1, inserted_at: now},
             on_conflict: [inc: [posts_count: 1]],
             conflict_target: :name,
             returning: true

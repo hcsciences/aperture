@@ -4,10 +4,6 @@ defmodule ApertureWeb.UserSessionController do
   alias Aperture.Accounts
   alias ApertureWeb.UserAuth
 
-  def create(conn, %{"_action" => "confirmed"} = params) do
-    create(conn, params, "User confirmed successfully.")
-  end
-
   def create(conn, %{"_action" => "registered"} = params) do
     create(conn, params, "Welcome to Aperture!")
   end
@@ -16,26 +12,10 @@ defmodule ApertureWeb.UserSessionController do
     create(conn, params, "Welcome back!")
   end
 
-  # magic link login
-  defp create(conn, %{"user" => %{"token" => token} = user_params}, info) do
-    case Accounts.login_user_by_magic_link(token) do
-      {:ok, {user, tokens_to_disconnect}} ->
-        UserAuth.disconnect_sessions(tokens_to_disconnect)
-
-        conn
-        |> put_flash(:info, info)
-        |> UserAuth.log_in_user(user, user_params)
-
-      _ ->
-        conn
-        |> put_flash(:error, "The link is invalid or it has expired.")
-        |> redirect(to: ~p"/accounts/login")
-    end
-  end
-
   # username-or-email + password login
   defp create(conn, %{"user" => user_params}, info) do
-    %{"login" => login, "password" => password} = user_params
+    login = user_params["login"] || user_params["username"] || user_params["email"] || ""
+    password = user_params["password"] || ""
 
     if user = Accounts.get_user_by_login_and_password(login, password) do
       conn
@@ -60,7 +40,8 @@ defmodule ApertureWeb.UserSessionController do
 
     conn
     |> put_session(:user_return_to, ~p"/accounts/security")
-    |> create(params, "Password updated successfully!")
+    |> put_flash(:info, "Password updated.")
+    |> UserAuth.log_in_user(user, params["user"] || %{})
   end
 
   def delete(conn, _params) do
