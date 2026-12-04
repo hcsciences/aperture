@@ -1,105 +1,199 @@
-/* See the Tailwind configuration guide for advanced usage
-   https://tailwindcss.com/docs/configuration */
-
 @import "tailwindcss" source(none);
 @import "phoenix-colocated/aperture/colocated.css";
 @source "../css";
 @source "../js";
 @source "../../lib/aperture_web";
-/* Required for Tailwind to automatically pick up changes in colocated CSS files in dev */
 @source "../../_build/dev/phoenix-colocated/aperture/*/";
 
-/* A Tailwind plugin that makes "hero-#{ICON}" classes available.
-   The heroicons installation itself is managed by your mix.exs */
 @plugin "../vendor/heroicons";
 
-/* daisyUI Tailwind Plugin. */
-@plugin "daisyui/packages/bundle/daisyui" {
-  themes: false;
-}
-
-/* daisyUI theme plugin.
-  We ship with two themes, a light one inspired on Phoenix colors and a dark one inspired
-  on Elixir colors. Build your own at: https://daisyui.com/theme-generator/ */
-@plugin "daisyui/packages/bundle/daisyui-theme" {
-  name: "dark";
-  default: false;
-  prefersdark: true;
-  color-scheme: "dark";
-  --color-base-100: oklch(30.33% 0.016 252.42);
-  --color-base-200: oklch(25.26% 0.014 253.1);
-  --color-base-300: oklch(20.15% 0.012 254.09);
-  --color-base-content: oklch(97.807% 0.029 256.847);
-  --color-primary: oklch(58% 0.233 277.117);
-  --color-primary-content: oklch(96% 0.018 272.314);
-  --color-secondary: oklch(58% 0.233 277.117);
-  --color-secondary-content: oklch(96% 0.018 272.314);
-  --color-accent: oklch(60% 0.25 292.717);
-  --color-accent-content: oklch(96% 0.016 293.756);
-  --color-neutral: oklch(37% 0.044 257.287);
-  --color-neutral-content: oklch(98% 0.003 247.858);
-  --color-info: oklch(58% 0.158 241.966);
-  --color-info-content: oklch(97% 0.013 236.62);
-  --color-success: oklch(60% 0.118 184.704);
-  --color-success-content: oklch(98% 0.014 180.72);
-  --color-warning: oklch(66% 0.179 58.318);
-  --color-warning-content: oklch(98% 0.022 95.277);
-  --color-error: oklch(58% 0.253 17.585);
-  --color-error-content: oklch(96% 0.015 12.422);
-  --radius-selector: 0.25rem;
-  --radius-field: 0.25rem;
-  --radius-box: 0.5rem;
-  --size-selector: 0.21875rem;
-  --size-field: 0.21875rem;
-  --border: 1.5px;
-  --depth: 1;
-  --noise: 0;
-}
-
-@plugin "daisyui/packages/bundle/daisyui-theme" {
-  name: "light";
-  default: true;
-  prefersdark: false;
-  color-scheme: "light";
-  --color-base-100: oklch(98% 0 0);
-  --color-base-200: oklch(96% 0.001 286.375);
-  --color-base-300: oklch(92% 0.004 286.32);
-  --color-base-content: oklch(21% 0.006 285.885);
-  --color-primary: oklch(70% 0.213 47.604);
-  --color-primary-content: oklch(98% 0.016 73.684);
-  --color-secondary: oklch(55% 0.027 264.364);
-  --color-secondary-content: oklch(98% 0.002 247.839);
-  --color-accent: oklch(0% 0 0);
-  --color-accent-content: oklch(100% 0 0);
-  --color-neutral: oklch(44% 0.017 285.786);
-  --color-neutral-content: oklch(98% 0 0);
-  --color-info: oklch(62% 0.214 259.815);
-  --color-info-content: oklch(97% 0.014 254.604);
-  --color-success: oklch(70% 0.14 182.503);
-  --color-success-content: oklch(98% 0.014 180.72);
-  --color-warning: oklch(66% 0.179 58.318);
-  --color-warning-content: oklch(98% 0.022 95.277);
-  --color-error: oklch(58% 0.253 17.585);
-  --color-error-content: oklch(96% 0.015 12.422);
-  --radius-selector: 0.25rem;
-  --radius-field: 0.25rem;
-  --radius-box: 0.5rem;
-  --size-selector: 0.21875rem;
-  --size-field: 0.21875rem;
-  --border: 1.5px;
-  --depth: 1;
-  --noise: 0;
-}
-
-/* Add variants based on LiveView classes */
 @custom-variant phx-click-loading (.phx-click-loading&, .phx-click-loading &);
 @custom-variant phx-submit-loading (.phx-submit-loading&, .phx-submit-loading &);
 @custom-variant phx-change-loading (.phx-change-loading&, .phx-change-loading &);
 
-/* Use the data attribute for dark mode  */
-@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+/* Seven-segment face for the film-camera date stamp (SIL OFL, see /fonts/DSEG-LICENSE.txt). */
+@font-face {
+  font-family: "DSEG7";
+  src: url("/fonts/DSEG7Classic-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* ── Tokens ─────────────────────────────────────────────────────────────
+   paper: app background · surface: raised areas · ink: text
+   muted: secondary text · line: hairlines · action: links & buttons
+   stamp: the LED date imprint, used only for dates */
+:root {
+  color-scheme: light;
+  --ap-paper: #f5f6f8;
+  --ap-surface: #ffffff;
+  --ap-sunken: #eceef2;
+  --ap-ink: #1b1d22;
+  --ap-muted: #6e7380;
+  --ap-line: #e3e5ea;
+  --ap-action: #2747e8;
+  --ap-action-ink: #ffffff;
+  --ap-heart: #e5243b;
+  --ap-stamp: #ff5a1f;
+  --ap-ok: #18794e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ap-paper: #000000;
+    --ap-surface: #121317;
+    --ap-sunken: #1c1e24;
+    --ap-ink: #f1f2f5;
+    --ap-muted: #9ba1ad;
+    --ap-line: #262932;
+    --ap-action: #6f86ff;
+    --ap-action-ink: #0a0b10;
+    --ap-heart: #ff4d61;
+    --ap-stamp: #ff6a2b;
+    --ap-ok: #4cc38a;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--ap-paper);
+  --color-surface: var(--ap-surface);
+  --color-sunken: var(--ap-sunken);
+  --color-ink: var(--ap-ink);
+  --color-muted: var(--ap-muted);
+  --color-line: var(--ap-line);
+  --color-action: var(--ap-action);
+  --color-action-ink: var(--ap-action-ink);
+  --color-heart: var(--ap-heart);
+  --color-stamp: var(--ap-stamp);
+  --color-ok: var(--ap-ok);
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-stamp: "DSEG7", ui-monospace, monospace;
+}
+
+html,
+body {
+  background: var(--ap-paper);
+  color: var(--ap-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ap-action);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 
 /* Make LiveView wrapper divs transparent for layout */
-[data-phx-session], [data-phx-teleported-src] { display: contents }
+[data-phx-session],
+[data-phx-teleported-src] {
+  display: contents;
+}
 
-/* This file is for your main application CSS */
+/* ── The date stamp ─────────────────────────────────────────────────────
+   Rendered over photos like the orange LED imprint of a date-back camera. */
+.date-stamp {
+  font-family: var(--font-stamp);
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: var(--ap-stamp);
+  text-shadow:
+    0 0 1px color-mix(in srgb, var(--ap-stamp) 80%, transparent),
+    0 0 6px color-mix(in srgb, var(--ap-stamp) 55%, transparent),
+    0 0 14px color-mix(in srgb, var(--ap-stamp) 30%, transparent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.date-stamp--scheduled {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--ap-stamp);
+  text-shadow: none;
+}
+
+.date-stamp--inline {
+  text-shadow: none;
+  font-size: 0.72rem;
+}
+
+/* Story ring: unseen stories get the stamp-to-action gradient, seen ones a hairline. */
+.story-ring {
+  background: conic-gradient(from 200deg, var(--ap-stamp), #ff2d7a, var(--ap-action), var(--ap-stamp));
+  padding: 2.5px;
+  border-radius: 9999px;
+}
+
+.story-ring--seen {
+  background: var(--ap-line);
+}
+
+.story-ring--close {
+  background: #1fa855;
+}
+
+.story-ring > * {
+  border: 2.5px solid var(--ap-paper);
+  border-radius: 9999px;
+}
+
+/* Horizontal snap scrollers (stories tray, highlights, carousels) */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Like burst on double-tap */
+@keyframes heart-pop {
+  0% { transform: scale(0.2); opacity: 0; }
+  15% { transform: scale(1.15); opacity: 0.95; }
+  30% { transform: scale(0.95); }
+  45%, 80% { transform: scale(1); opacity: 0.95; }
+  100% { transform: scale(1.1); opacity: 0; }
+}
+
+.heart-pop {
+  animation: heart-pop 0.9s ease-out forwards;
+}
+
+@keyframes story-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.story-progress-run {
+  transform-origin: left;
+  animation: story-progress var(--story-duration, 6s) linear forwards;
+}
+
+.story-progress-paused .story-progress-run {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heart-pop {
+    animation: none;
+    opacity: 0;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Caption text: links for #tags and @mentions */
+.rich a {
+  color: var(--ap-action);
+}
+
+.rich a:hover {
+  text-decoration: underline;
+}

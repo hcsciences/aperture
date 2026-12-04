@@ -86,6 +86,8 @@ defmodule ApertureWeb do
       import Phoenix.HTML
       # Core UI components
       import ApertureWeb.CoreComponents
+      # Product components (avatars, date stamp, post cards...)
+      import ApertureWeb.UI
 
       # Common modules used in templates
       alias Phoenix.LiveView.JS

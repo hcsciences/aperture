@@ -2,14 +2,110 @@ defmodule Aperture.Accounts.User do
   use Ecto.Schema
   import Ecto.Changeset
 
+  @account_types ~w(personal creator business agent)
+  @reserved_usernames ~w(accounts api admin direct explore reels stories p reel create
+    notifications saved developers mcp users media assets live dev settings about help
+    login logout signup register search tags locations archive llms.txt robots.txt)
+
+  @derive {Jason.Encoder,
+           only: [
+             :id,
+             :username,
+             :name,
+             :bio,
+             :website,
+             :pronouns,
+             :account_type,
+             :is_private,
+             :is_verified,
+             :followers_count,
+             :following_count,
+             :posts_count
+           ]}
+
   schema "users" do
     field :email, :string
+    field :username, :string
+    field :name, :string
+    field :bio, :string
+    field :website, :string
+    field :pronouns, :string
+    field :avatar_path, :string
+    field :account_type, :string, default: "personal"
+    field :is_private, :boolean, default: false
+    field :is_verified, :boolean, default: false
+    field :hide_like_counts, :boolean, default: false
+    field :followers_count, :integer, default: 0
+    field :following_count, :integer, default: 0
+    field :posts_count, :integer, default: 0
     field :password, :string, virtual: true, redact: true
     field :hashed_password, :string, redact: true
     field :confirmed_at, :utc_datetime
     field :authenticated_at, :utc_datetime, virtual: true
 
     timestamps(type: :utc_datetime)
+  end
+
+  def account_types, do: @account_types
+
+  @doc """
+  A user changeset for registering a new account with username, email and password.
+  """
+  def registration_changeset(user, attrs, opts \\ []) do
+    user
+    |> cast(attrs, [:email, :username, :name, :password, :account_type])
+    |> validate_username(opts)
+    |> validate_email(opts)
+    |> validate_inclusion(:account_type, @account_types)
+    |> validate_length(:name, max: 64)
+    |> validate_password(opts)
+  end
+
+  @doc """
+  A changeset for editing the public profile.
+  """
+  def profile_changeset(user, attrs, opts \\ []) do
+    user
+    |> cast(attrs, [
+      :username,
+      :name,
+      :bio,
+      :website,
+      :pronouns,
+      :account_type,
+      :is_private,
+      :hide_like_counts
+    ])
+    |> validate_username(opts)
+    |> validate_length(:name, max: 64)
+    |> validate_length(:bio, max: 300)
+    |> validate_length(:pronouns, max: 32)
+    |> validate_length(:website, max: 200)
+    |> validate_format(:website, ~r{^https?://[^\s]+$}, message: "must be a valid http(s) URL")
+    |> validate_inclusion(:account_type, @account_types)
+  end
+
+  defp validate_username(changeset, opts) do
+    changeset =
+      changeset
+      |> update_change(:username, &(&1 |> String.trim() |> String.trim_leading("@")))
+      |> validate_required([:username])
+      |> validate_length(:username, min: 2, max: 30)
+      |> validate_format(:username, ~r/^[a-zA-Z0-9._]+$/,
+        message: "may only contain letters, numbers, periods and underscores"
+      )
+      |> validate_format(:username, ~r/^(?!\.)(?!.*\.$)(?!.*\.\.)/,
+        message: "cannot start or end with a period or contain consecutive periods"
+      )
+      |> validate_exclusion(:username, @reserved_usernames, message: "is reserved")
+
+    if Keyword.get(opts, :validate_unique, true) do
+      changeset
+      |> unsafe_validate_unique(:username, Aperture.Repo)
+      |> unique_constraint(:username)
+    else
+      changeset
+    end
   end
 
   @doc """

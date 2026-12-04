@@ -39,3 +39,6 @@ config :phoenix_live_view,
 # Sort query params output of verified routes for robust url comparisons
 config :phoenix,
   sort_verified_routes_query_params: true
+
+config :aperture, start_publisher: false
+config :aperture, media_root: Path.expand("../tmp/test_uploads", __DIR__)

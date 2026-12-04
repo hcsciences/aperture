@@ -27,6 +27,14 @@ defmodule ApertureWeb.Endpoint do
     only: ApertureWeb.static_paths(),
     raise_on_missing_only: code_reloading?
 
+  # User-uploaded media, stored outside the release under Aperture.Media.root/0.
+  # File names are random and immutable, so they can be cached for a long time.
+  plug Plug.Static,
+    at: "/media",
+    from: {Aperture.Media, :root, []},
+    gzip: false,
+    headers: %{"cache-control" => "public, max-age=31536000, immutable"}
+
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.
   if code_reloading? do
@@ -43,9 +51,12 @@ defmodule ApertureWeb.Endpoint do
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
+  # Generous limits: agents upload videos (multipart) or base64 media (JSON).
   plug Plug.Parsers,
-    parsers: [:urlencoded, :multipart, :json],
+    parsers: [:urlencoded, {:multipart, length: 320_000_000}, :json],
     pass: ["*/*"],
+    length: 60_000_000,
+    read_timeout: 120_000,
     json_decoder: Phoenix.json_library()
 
   plug Plug.MethodOverride

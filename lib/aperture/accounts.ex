@@ -6,7 +6,7 @@ defmodule Aperture.Accounts do
   import Ecto.Query, warn: false
   alias Aperture.Repo
 
-  alias Aperture.Accounts.{User, UserToken, UserNotifier}
+  alias Aperture.Accounts.{User, UserToken, UserNotifier, ApiToken, Scope}
 
   ## Database getters
 
@@ -45,6 +45,73 @@ defmodule Aperture.Accounts do
   end
 
   @doc """
+  Gets a user by email *or* username and password.
+  """
+  def get_user_by_login_and_password(login, password)
+      when is_binary(login) and is_binary(password) do
+    login = login |> String.trim() |> String.trim_leading("@")
+
+    user =
+      if String.contains?(login, "@"),
+        do: Repo.get_by(User, email: login),
+        else: Repo.get_by(User, username: login)
+
+    if User.valid_password?(user, password), do: user
+  end
+
+  @doc "Gets a user by username (case-insensitive)."
+  def get_user_by_username(username) when is_binary(username) do
+    Repo.get_by(User, username: String.trim_leading(username, "@"))
+  end
+
+  def get_user_by_username!(username) do
+    Repo.get_by!(User, username: String.trim_leading(username, "@"))
+  end
+
+  def get_user(id), do: Repo.get(User, id)
+
+  @doc "Fetches users by usernames, ignoring unknown names."
+  def list_users_by_usernames(usernames) when is_list(usernames) do
+    names = usernames |> Enum.map(&String.trim_leading(&1, "@")) |> Enum.uniq()
+    if names == [], do: [], else: Repo.all(from u in User, where: u.username in ^names)
+  end
+
+  @doc "Searches users by username or display name."
+  def search_users(query, limit \\ 20) do
+    q = query |> String.trim() |> String.trim_leading("@")
+
+    if q == "" do
+      []
+    else
+      from(u in User,
+        where:
+          fragment("instr(lower(?), lower(?)) > 0", u.username, ^q) or
+            fragment("instr(lower(coalesce(?, '')), lower(?)) > 0", u.name, ^q),
+        order_by: [
+          desc: fragment("instr(lower(?), lower(?)) = 1", u.username, ^q),
+          desc: u.followers_count,
+          asc: u.username
+        ],
+        limit: ^limit
+      )
+      |> Repo.all()
+    end
+  end
+
+  @doc "Accounts with the most followers that the given user doesn't follow yet."
+  def suggested_users(%User{id: id}, limit \\ 5) do
+    following =
+      from(f in Aperture.Social.Follow, where: f.follower_id == ^id, select: f.followee_id)
+
+    from(u in User,
+      where: u.id != ^id and u.id not in subquery(following),
+      order_by: [desc: u.followers_count, desc: u.posts_count, desc: u.inserted_at],
+      limit: ^limit
+    )
+    |> Repo.all()
+  end
+
+  @doc """
   Gets a single user.
 
   Raises `Ecto.NoResultsError` if the User does not exist.
@@ -75,10 +142,107 @@ defmodule Aperture.Accounts do
 
   """
   def register_user(attrs) do
-    %User{}
-    |> User.email_changeset(attrs)
+    # There is no outbound mail on a private tailnet deployment, so accounts are
+    # confirmed at registration; the password is the credential.
+    %User{confirmed_at: DateTime.utc_now(:second)}
+    |> User.registration_changeset(attrs)
     |> Repo.insert()
   end
+
+  def change_user_registration(user, attrs \\ %{}, opts \\ []) do
+    User.registration_changeset(user, attrs, opts ++ [hash_password: false])
+  end
+
+  ## Profile
+
+  def change_user_profile(user, attrs \\ %{}, opts \\ []),
+    do: User.profile_changeset(user, attrs, opts)
+
+  def update_user_profile(%User{} = user, attrs) do
+    previous_private = user.is_private
+
+    with {:ok, user} <- user |> User.profile_changeset(attrs) |> Repo.update() do
+      # Going public auto-approves pending follow requests, like Instagram.
+      if previous_private and not user.is_private,
+        do: Aperture.Social.accept_all_requests(user)
+
+      {:ok, user}
+    end
+  end
+
+  def update_user_avatar(%User{} = user, source) do
+    with {:ok, path} <- Aperture.Media.store_avatar(user, source) do
+      old = user.avatar_path
+      result = user |> Ecto.Changeset.change(avatar_path: path) |> Repo.update()
+      if old, do: File.rm(Path.join(Aperture.Media.root(), old))
+      result
+    end
+  end
+
+  def remove_user_avatar(%User{avatar_path: nil} = user), do: {:ok, user}
+
+  def remove_user_avatar(%User{} = user) do
+    File.rm(Path.join(Aperture.Media.root(), user.avatar_path))
+    user |> Ecto.Changeset.change(avatar_path: nil) |> Repo.update()
+  end
+
+  ## API tokens
+
+  @doc "Creates an API token. Returns `{:ok, token}` where `token.plaintext` is set once."
+  def create_api_token(%User{} = user, attrs) do
+    {_plain, token} = ApiToken.build(user)
+    token |> ApiToken.changeset(attrs) |> Repo.insert()
+  end
+
+  def change_api_token(attrs \\ %{}), do: ApiToken.changeset(%ApiToken{}, attrs)
+
+  def list_api_tokens(%User{id: user_id}) do
+    from(t in ApiToken,
+      where: t.user_id == ^user_id and is_nil(t.revoked_at),
+      order_by: [desc: t.inserted_at]
+    )
+    |> Repo.all()
+  end
+
+  def revoke_api_token(%User{id: user_id}, token_id) do
+    case Repo.get_by(ApiToken, id: token_id, user_id: user_id) do
+      nil ->
+        {:error, :not_found}
+
+      token ->
+        token |> Ecto.Changeset.change(revoked_at: DateTime.utc_now(:second)) |> Repo.update()
+    end
+  end
+
+  @doc """
+  Verifies a bearer token. Returns `{:ok, %Scope{}}` with the token attached, or `:error`.
+  """
+  def verify_api_token(plaintext) when is_binary(plaintext) do
+    now = DateTime.utc_now(:second)
+
+    query =
+      from t in ApiToken,
+        join: u in assoc(t, :user),
+        where: t.token_hash == ^ApiToken.hash(plaintext) and is_nil(t.revoked_at),
+        where: is_nil(t.expires_at) or t.expires_at > ^now,
+        select: {t, u}
+
+    case Repo.one(query) do
+      {token, user} ->
+        # Avoid a write on every request: only touch last_used_at once a minute.
+        if is_nil(token.last_used_at) or DateTime.diff(now, token.last_used_at) > 60 do
+          from(t in ApiToken, where: t.id == ^token.id)
+          |> Repo.update_all(set: [last_used_at: now])
+        end
+
+        {:ok, %Scope{user: user, api_token: token, scopes: ApiToken.scope_list(token)}}
+
+      nil ->
+        :error
+    end
+  end
+
+  def verify_api_token(_), do: :error
 
   ## Settings
 
@@ -130,6 +294,25 @@ defmodule Aperture.Accounts do
         _ -> {:error, :transaction_aborted}
       end
     end)
+  end
+
+  @doc """
+  Changes the email immediately. Only call this after re-authentication (sudo
+  mode); private deployments have no outbound mail for confirmation links.
+  """
+  def update_user_email_now(%User{} = user, attrs) do
+    user |> User.email_changeset(attrs) |> Repo.update()
+  end
+
+  @doc "Permanently deletes an account and its media files."
+  def delete_user(%User{} = user) do
+    media = Repo.all(from a in Aperture.Media.Asset, where: a.user_id == ^user.id)
+
+    with {:ok, user} <- Repo.delete(user) do
+      Enum.each(media, &Aperture.Media.delete_files/1)
+      if user.avatar_path, do: File.rm(Path.join(Aperture.Media.root(), user.avatar_path))
+      {:ok, user}
+    end
   end
 
   @doc """

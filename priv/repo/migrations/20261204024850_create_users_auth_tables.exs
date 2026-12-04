@@ -3,7 +3,20 @@ defmodule Aperture.Repo.Migrations.CreateUsersAuthTables do
 
   def change do
     create table(:users) do
-      add :email, :string, null: false, collate: :nocase
+      add :email, :string, null: false, collation: :nocase
+      add :username, :string, null: false, collation: :nocase
+      add :name, :string
+      add :bio, :text
+      add :website, :string
+      add :pronouns, :string
+      add :avatar_path, :string
+      add :account_type, :string, null: false, default: "personal"
+      add :is_private, :boolean, null: false, default: false
+      add :is_verified, :boolean, null: false, default: false
+      add :hide_like_counts, :boolean, null: false, default: false
+      add :followers_count, :integer, null: false, default: 0
+      add :following_count, :integer, null: false, default: 0
+      add :posts_count, :integer, null: false, default: 0
       add :hashed_password, :string
       add :confirmed_at, :utc_datetime
 
@@ -11,6 +24,7 @@ defmodule Aperture.Repo.Migrations.CreateUsersAuthTables do
     end
 
     create unique_index(:users, [:email])
+    create unique_index(:users, [:username])
 
     create table(:users_tokens) do
       add :user_id, references(:users, on_delete: :delete_all), null: false

@@ -17,24 +17,34 @@ defmodule ApertureWeb.Router do
     plug :accepts, ["json"]
   end
 
-  scope "/", ApertureWeb do
-    pipe_through :browser
-
-    get "/", PageController, :home
+  pipeline :api_auth do
+    plug ApertureWeb.Plugs.ApiAuth
   end
 
-  # Other scopes may use custom stacks.
-  # scope "/api", ApertureWeb do
-  #   pipe_through :api
-  # end
+  # ── Agent interfaces ──────────────────────────────────────────────────
+  scope "/api/v1", ApertureWeb do
+    pipe_through :api
+    get "/openapi.json", ApiController, :openapi
+  end
+
+  scope "/api/v1", ApertureWeb do
+    pipe_through [:api, :api_auth]
+    match :*, "/*path", ApiController, :dispatch
+  end
+
+  scope "/mcp", ApertureWeb do
+    pipe_through [:api, :api_auth]
+    post "/", McpController, :handle
+    get "/", McpController, :stream
+    delete "/", McpController, :terminate
+  end
+
+  scope "/", ApertureWeb do
+    get "/llms.txt", DocsController, :llms
+  end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development
   if Application.compile_env(:aperture, :dev_routes) do
-    # If you want to use the LiveDashboard in production, you should put
-    # it behind authentication and allow only admins to access it.
-    # If your application does not have an admins-only section yet,
-    # you can use Plug.BasicAuth to set up some basic authentication
-    # as long as you are also using SSL (which you should anyway).
     import Phoenix.LiveDashboard.Router
 
     scope "/dev" do
@@ -48,12 +58,55 @@ defmodule ApertureWeb.Router do
   ## Authentication routes
 
   scope "/", ApertureWeb do
+    pipe_through [:browser, :redirect_if_user_is_authenticated]
+
+    live_session :redirect_if_user_is_authenticated,
+      on_mount: [{ApertureWeb.UserAuth, :redirect_if_authenticated}] do
+      live "/accounts/signup", UserLive.Registration, :new
+    end
+  end
+
+  scope "/", ApertureWeb do
+    pipe_through [:browser]
+
+    # Also used to re-authenticate ("sudo mode") before sensitive changes.
+    live_session :login, on_mount: [{ApertureWeb.UserAuth, :mount_current_scope}] do
+      live "/accounts/login", UserLive.Login, :new
+    end
+  end
+
+  scope "/", ApertureWeb do
+    pipe_through [:browser]
+
+    post "/users/log-in", UserSessionController, :create
+    delete "/users/log-out", UserSessionController, :delete
+  end
+
+  scope "/", ApertureWeb do
     pipe_through [:browser, :require_authenticated_user]
 
     live_session :require_authenticated_user,
-      on_mount: [{ApertureWeb.UserAuth, :require_authenticated}] do
-      live "/users/settings", UserLive.Settings, :edit
-      live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
+      on_mount: [{ApertureWeb.UserAuth, :require_authenticated}, ApertureWeb.Live.Nav] do
+      live "/create", CreateLive, :new
+      live "/direct/inbox", DirectLive, :inbox
+      live "/direct/new", DirectLive, :new
+      live "/direct/t/:id", DirectLive, :thread
+      live "/notifications", NotificationsLive, :index
+      live "/saved", SavedLive, :index
+      live "/saved/:collection_id", SavedLive, :collection
+      live "/studio", StudioLive, :scheduled
+      live "/studio/drafts", StudioLive, :drafts
+      live "/studio/archive", StudioLive, :archive
+      live "/studio/stories", StudioLive, :stories
+      live "/studio/calendar", StudioLive, :calendar
+      live "/p/:id/edit", EditPostLive, :edit
+      live "/accounts/edit", SettingsLive, :profile
+      live "/accounts/privacy", SettingsLive, :privacy
+      live "/accounts/close-friends", SettingsLive, :close_friends
+      live "/accounts/blocked", SettingsLive, :blocked
+      live "/accounts/api-tokens", SettingsLive, :api_tokens
+      live "/accounts/security", UserLive.Settings, :edit
+      live "/accounts/security/confirm-email/:token", UserLive.Settings, :confirm_email
     end
 
     post "/users/update-password", UserSessionController, :update_password
@@ -62,14 +115,27 @@ defmodule ApertureWeb.Router do
   scope "/", ApertureWeb do
     pipe_through [:browser]
 
-    live_session :current_user,
-      on_mount: [{ApertureWeb.UserAuth, :mount_current_scope}] do
-      live "/users/register", UserLive.Registration, :new
-      live "/users/log-in", UserLive.Login, :new
-      live "/users/log-in/:token", UserLive.Confirmation, :new
-    end
+    get "/developers", DocsController, :index
 
-    post "/users/log-in", UserSessionController, :create
-    delete "/users/log-out", UserSessionController, :delete
+    live_session :public,
+      on_mount: [{ApertureWeb.UserAuth, :mount_current_scope}, ApertureWeb.Live.Nav] do
+      live "/", HomeLive, :index
+      live "/explore", ExploreLive, :index
+      live "/explore/search", ExploreLive, :search
+      live "/explore/tags/:tag", TagLive, :hashtag
+      live "/explore/locations/:location", TagLive, :location
+      live "/reels", ReelsLive, :index
+      live "/reels/:id", ReelsLive, :show
+      live "/p/:id", PostLive, :show
+      live "/reel/:id", PostLive, :show
+      live "/stories/highlights/:highlight_id", StoryLive, :highlight
+      live "/stories/:username", StoryLive, :user
+      live "/stories/:username/:story_id", StoryLive, :user
+      live "/:username", ProfileLive, :posts
+      live "/:username/reels", ProfileLive, :reels
+      live "/:username/tagged", ProfileLive, :tagged
+      live "/:username/followers", ProfileLive, :followers
+      live "/:username/following", ProfileLive, :following
+    end
   end
 end

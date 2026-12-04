@@ -14,11 +14,15 @@ defmodule Aperture.Application do
        repos: Application.fetch_env!(:aperture, :ecto_repos), skip: skip_migrations?()},
       {DNSCluster, query: Application.get_env(:aperture, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Aperture.PubSub},
-      # Start a worker by calling: Aperture.Worker.start_link(arg)
-      # {Aperture.Worker, arg},
+      {Task.Supervisor, name: Aperture.TaskSupervisor},
       # Start to serve requests, typically the last entry
       ApertureWeb.Endpoint
     ]
+
+    children =
+      if Application.get_env(:aperture, :start_publisher, true),
+        do: children ++ [Aperture.Posts.Publisher],
+        else: children
 
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options

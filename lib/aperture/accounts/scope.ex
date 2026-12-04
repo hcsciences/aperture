@@ -18,7 +18,7 @@ defmodule Aperture.Accounts.Scope do
 
   alias Aperture.Accounts.User
 
-  defstruct user: nil
+  defstruct user: nil, api_token: nil, scopes: ["read", "write"]
 
   @doc """
   Creates a scope for the given user.
@@ -30,4 +30,11 @@ defmodule Aperture.Accounts.Scope do
   end
 
   def for_user(nil), do: nil
+
+  @doc "Whether the scope may perform an action that requires `scope` (\"read\" or \"write\")."
+  def allows?(%__MODULE__{scopes: scopes}, scope), do: scope in scopes
+  def allows?(_, _), do: false
+
+  def user_id(%__MODULE__{user: %User{id: id}}), do: id
+  def user_id(_), do: nil
 end

@@ -8,6 +8,10 @@ defmodule ApertureWeb.UserSessionController do
     create(conn, params, "User confirmed successfully.")
   end
 
+  def create(conn, %{"_action" => "registered"} = params) do
+    create(conn, params, "Welcome to Aperture!")
+  end
+
   def create(conn, params) do
     create(conn, params, "Welcome back!")
   end
@@ -25,24 +29,24 @@ defmodule ApertureWeb.UserSessionController do
       _ ->
         conn
         |> put_flash(:error, "The link is invalid or it has expired.")
-        |> redirect(to: ~p"/users/log-in")
+        |> redirect(to: ~p"/accounts/login")
     end
   end
 
-  # email + password login
+  # username-or-email + password login
   defp create(conn, %{"user" => user_params}, info) do
-    %{"email" => email, "password" => password} = user_params
+    %{"login" => login, "password" => password} = user_params
 
-    if user = Accounts.get_user_by_email_and_password(email, password) do
+    if user = Accounts.get_user_by_login_and_password(login, password) do
       conn
       |> put_flash(:info, info)
       |> UserAuth.log_in_user(user, user_params)
     else
       # In order to prevent user enumeration attacks, don't disclose whether the email is registered.
       conn
-      |> put_flash(:error, "Invalid email or password")
-      |> put_flash(:email, String.slice(email, 0, 160))
-      |> redirect(to: ~p"/users/log-in")
+      |> put_flash(:error, "That username or password isn't right.")
+      |> put_flash(:login, String.slice(login, 0, 160))
+      |> redirect(to: ~p"/accounts/login")
     end
   end
 
@@ -55,7 +59,7 @@ defmodule ApertureWeb.UserSessionController do
     UserAuth.disconnect_sessions(expired_tokens)
 
     conn
-    |> put_session(:user_return_to, ~p"/users/settings")
+    |> put_session(:user_return_to, ~p"/accounts/security")
     |> create(params, "Password updated successfully!")
   end
 

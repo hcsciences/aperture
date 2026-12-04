@@ -39,3 +39,10 @@ npm-debug.log
 *.db
 *.db-*
 
+
+# Local media uploads and SQLite databases
+/uploads/
+/tmp/
+*.db
+*.db-shm
+*.db-wal

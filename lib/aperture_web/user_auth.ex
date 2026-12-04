@@ -225,9 +225,19 @@ defmodule ApertureWeb.UserAuth do
       socket =
         socket
         |> Phoenix.LiveView.put_flash(:error, "You must log in to access this page.")
-        |> Phoenix.LiveView.redirect(to: ~p"/users/log-in")
+        |> Phoenix.LiveView.redirect(to: ~p"/accounts/login")
 
       {:halt, socket}
+    end
+  end
+
+  def on_mount(:redirect_if_authenticated, _params, session, socket) do
+    socket = mount_current_scope(socket, session)
+
+    if socket.assigns.current_scope && socket.assigns.current_scope.user do
+      {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/")}
+    else
+      {:cont, socket}
     end
   end
 
@@ -240,7 +250,7 @@ defmodule ApertureWeb.UserAuth do
       socket =
         socket
         |> Phoenix.LiveView.put_flash(:error, "You must re-authenticate to access this page.")
-        |> Phoenix.LiveView.redirect(to: ~p"/users/log-in")
+        |> Phoenix.LiveView.redirect(to: ~p"/accounts/login")
 
       {:halt, socket}
     end
@@ -259,11 +269,16 @@ defmodule ApertureWeb.UserAuth do
 
   @doc "Returns the path to redirect to after log in."
   # the user was already logged in, redirect to settings
-  def signed_in_path(%Plug.Conn{assigns: %{current_scope: %Scope{user: %Accounts.User{}}}}) do
-    ~p"/users/settings"
-  end
-
   def signed_in_path(_), do: ~p"/"
+
+  @doc "Plug for routes that should not be reachable when already logged in."
+  def redirect_if_user_is_authenticated(conn, _opts) do
+    if conn.assigns.current_scope && conn.assigns.current_scope.user do
+      conn |> redirect(to: signed_in_path(conn)) |> halt()
+    else
+      conn
+    end
+  end
 
   @doc """
   Plug for routes that require the user to be authenticated.
@@ -275,7 +290,7 @@ defmodule ApertureWeb.UserAuth do
       conn
       |> put_flash(:error, "You must log in to access this page.")
       |> maybe_store_return_to()
-      |> redirect(to: ~p"/users/log-in")
+      |> redirect(to: ~p"/accounts/login")
       |> halt()
     end
   end
