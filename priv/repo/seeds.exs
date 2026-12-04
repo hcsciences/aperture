@@ -40,7 +40,11 @@ else
     {:ok, img} = Image.compose(base, glow)
 
     {:ok, text} =
-      Image.Text.text(label, font_size: div(w, 11), text_fill_color: :white, font_weight: :bold)
+      Image.Text.text(label,
+        font_size: if(w == h and w <= 400, do: div(w, 2), else: div(w, 11)),
+        text_fill_color: :white,
+        font_weight: :bold
+      )
 
     {:ok, img} =
       Image.compose(img, text,

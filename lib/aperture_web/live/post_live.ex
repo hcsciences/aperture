@@ -313,7 +313,10 @@ defmodule ApertureWeb.PostLive do
 
           <div id="comments" class="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 text-sm">
             <div :if={@post.caption && @post.caption != ""} class="flex gap-3">
-              <.link navigate={~p"/#{@post.user.username}"}><.avatar user={@post.user} size="sm" /></.link>
+              <.link navigate={~p"/#{@post.user.username}"} class="shrink-0"><.avatar
+                user={@post.user}
+                size="sm"
+              /></.link>
               <div class="min-w-0">
                 <p class="rich break-words whitespace-pre-line">
                   <.link navigate={~p"/#{@post.user.username}"} class="mr-1 font-semibold">{@post.user.username}</.link>{rich(
@@ -457,7 +460,10 @@ defmodule ApertureWeb.PostLive do
 
     ~H"""
     <div class="group flex gap-3" id={"c-#{@comment.id}"}>
-      <.link navigate={~p"/#{@comment.user.username}"}><.avatar user={@comment.user} size="sm" /></.link>
+      <.link navigate={~p"/#{@comment.user.username}"} class="shrink-0"><.avatar
+        user={@comment.user}
+        size="sm"
+      /></.link>
       <div class="min-w-0 flex-1">
         <p class="rich break-words whitespace-pre-line">
           <.link navigate={~p"/#{@comment.user.username}"} class="mr-1 font-semibold">{@comment.user.username}</.link>{rich(

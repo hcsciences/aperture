@@ -277,7 +277,7 @@ defmodule ApertureWeb.StoryLive do
         <.date_stamp
           at={@story.display_at}
           scheduled={DateTime.compare(@story.display_at, DateTime.utc_now()) == :gt}
-          class="absolute right-4 bottom-24"
+          class="absolute top-16 right-4"
         />
 
         <p

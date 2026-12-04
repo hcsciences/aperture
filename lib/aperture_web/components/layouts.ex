@@ -269,6 +269,12 @@ defmodule ApertureWeb.Layouts do
     """
   end
 
+  # Solid variants are built at runtime, so Tailwind can't see them in the
+  # source. Listing them here makes sure their CSS is generated:
+  # hero-calendar-days-solid hero-chat-bubble-oval-left-ellipsis-solid
+  # hero-cog-6-tooth-solid hero-command-line-solid hero-film-solid
+  # hero-globe-alt-solid hero-heart-solid hero-home-solid
+  # hero-magnifying-glass-solid hero-plus-circle-solid
   defp solid("hero-" <> name), do: "hero-" <> name <> "-solid"
 
   attr :count, :integer, default: nil
