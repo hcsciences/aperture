@@ -189,6 +189,26 @@ defmodule ApertureWeb.RestApiTest do
              api |> get("/api/v1/posts/#{p.id}") |> json_response(200)
   end
 
+  test "liking twice counts once, and the feed and reels show the like", %{api: api, user: me} do
+    friend = user_fixture()
+    Social.follow(me, friend)
+    p = post_fixture(friend)
+
+    assert %{"likes_count" => 1, "viewer_has_liked" => true} =
+             api |> post("/api/v1/posts/#{p.id}/like") |> json_response(200)
+
+    assert %{"likes_count" => 1, "viewer_has_liked" => true} =
+             api |> post("/api/v1/posts/#{p.id}/like") |> json_response(200)
+
+    assert %{"data" => [%{"id" => id, "viewer_has_liked" => true, "likes_count" => 1}]} =
+             api |> get("/api/v1/feed") |> json_response(200)
+
+    assert id == p.id
+
+    assert %{"likes_count" => 0, "viewer_has_liked" => false} =
+             api |> delete("/api/v1/posts/#{p.id}/like") |> json_response(200)
+  end
+
   test "stories and highlights", %{api: api} do
     %{"id" => sid} =
       api

@@ -18,36 +18,41 @@ struct ProfileView: View {
     private var isMe: Bool { resolvedUsername != nil && resolvedUsername == app.me?.username }
 
     var body: some View {
-        ScrollView {
-            if let profile {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    header(profile)
-                    if !highlights.isEmpty { highlightsRow }
-                    if profile.canViewContent == false {
-                        StatusView(
-                            systemImage: "lock", title: "This account is private",
-                            message: "Follow \(profile.username) to see their photos and videos.")
-                            .padding(.top, Space.xl)
-                    } else {
-                        PostGrid(posts: grid.posts, isLast: { grid.posts.last?.id == $0.id }, onReachEnd: {
-                            Task { await grid.loadMore(app: app) }
-                        })
-                        if grid.loadedOnce, grid.posts.isEmpty {
+        ScrollViewReader { scroller in
+            ScrollView {
+                if let profile {
+                    VStack(alignment: .leading, spacing: Space.l) {
+                        header(profile) {
+                            withAnimation(.snappy) { scroller.scrollTo("grid", anchor: .top) }
+                        }
+                        if !highlights.isEmpty { highlightsRow }
+                        if profile.canViewContent == false {
                             StatusView(
-                                systemImage: "camera", title: isMe ? "Share your first photo" : "No posts yet",
-                                message: isMe ? "Tap Create to post a photo, backdated or scheduled for any day." : nil)
+                                systemImage: "lock", title: "This account is private",
+                                message: "Follow \(profile.username) to see their photos and videos.")
                                 .padding(.top, Space.xl)
+                        } else {
+                            PostGrid(posts: grid.posts, isLast: { grid.posts.last?.id == $0.id }, onReachEnd: {
+                                Task { await grid.loadMore(app: app) }
+                            })
+                            .id("grid")
+                            if grid.loadedOnce, grid.posts.isEmpty {
+                                StatusView(
+                                    systemImage: "camera", title: isMe ? "Share your first photo" : "No posts yet",
+                                    message: isMe ? "Tap Create to post a photo, backdated or scheduled for any day." : nil)
+                                    .padding(.top, Space.xl)
+                            }
                         }
                     }
+                    .padding(.bottom, Space.xl)
+                } else if let error {
+                    StatusView(systemImage: "person.crop.circle.badge.exclamationmark", title: "Couldn't load this profile", message: error, actionTitle: "Try again") {
+                        Task { await load() }
+                    }
+                    .padding(.top, 80)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
                 }
-                .padding(.bottom, Space.xl)
-            } else if let error {
-                StatusView(systemImage: "person.crop.circle.badge.exclamationmark", title: "Couldn't load this profile", message: error, actionTitle: "Try again") {
-                    Task { await load() }
-                }
-                .padding(.top, 80)
-            } else {
-                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
         .readableContent(Layout.grid)
@@ -70,7 +75,8 @@ struct ProfileView: View {
         }
     }
 
-    private func header(_ profile: UserProfile) -> some View {
+    /// `showPosts` scrolls down to the grid.
+    private func header(_ profile: UserProfile, showPosts: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.xl) {
                 Button {
@@ -84,10 +90,17 @@ struct ProfileView: View {
                 .disabled(profile.hasActiveStory != true)
                 .accessibilityLabel(profile.hasActiveStory == true ? "View story" : "Profile photo")
 
+                // Each number opens what it counts. A private account you don't follow
+                // doesn't show them.
+                let open = profile.canViewContent != false
                 HStack {
-                    stat(profile.postsCount, "posts")
-                    stat(profile.followersCount, "followers")
-                    stat(profile.followingCount, "following")
+                    stat(profile.postsCount, "posts", id: "stat-posts", enabled: open, action: showPosts)
+                    stat(profile.followersCount, "followers", id: "stat-followers", enabled: open) {
+                        router.push(.people(profile.username, .followers))
+                    }
+                    stat(profile.followingCount, "following", id: "stat-following", enabled: open) {
+                        router.push(.people(profile.username, .following))
+                    }
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -118,13 +131,19 @@ struct ProfileView: View {
         .padding(.top, Space.m)
     }
 
-    private func stat(_ value: Int, _ label: String) -> some View {
-        VStack(spacing: 0) {
-            Text(value.compact).font(.headline.monospacedDigit())
-            Text(label).font(.caption).foregroundStyle(Palette.muted)
+    private func stat(_ value: Int, _ label: String, id: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 0) {
+                Text(value.compact).font(.headline.monospacedDigit()).foregroundStyle(Palette.ink)
+                Text(label).font(.caption).foregroundStyle(Palette.muted)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(.rect)
         }
-        .frame(maxWidth: .infinity)
+        .buttonStyle(.plain)
+        .disabled(!enabled)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
     }
 
     @ViewBuilder
@@ -152,8 +171,8 @@ struct ProfileView: View {
                 } label: {
                     Group {
                         switch status {
-                        case "accepted": Text("Following")
-                        case "pending": Text("Requested")
+                        case "following": Text("Following")
+                        case "requested": Text("Requested")
                         default: Text(profile.relationship?.followsYou == true ? "Follow back" : "Follow")
                         }
                     }
@@ -264,6 +283,7 @@ struct PostGrid: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Post from \(post.displayAt.formatted(date: .long, time: .omitted))")
+                .accessibilityIdentifier("grid-post-\(post.id)")
                 .onAppear { if isLast(post) { onReachEnd() } }
             }
         }

@@ -84,7 +84,9 @@ struct PostDetailView: View {
         do {
             async let fresh = service.post(postID)
             async let list = service.comments(postID: postID)
-            post = try await fresh
+            let loaded = try await fresh
+            app.remember([loaded])
+            post = loaded
             comments = (try? await list) ?? []
         } catch {
             if post == nil { self.error = app.handle(error) } else { app.handle(error) }

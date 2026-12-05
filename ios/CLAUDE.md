@@ -57,6 +57,10 @@ team API key). Signing, the App ID and the app record are in `docs/testflight-se
   lists use `.readableContent(Layout.column / .grid / .reading)`, reels and stories
   `.portraitFrame()`, grids five columns at regular width. A plain-style button row needs
   `.contentShape(.rect)`, or its `Spacer` is a dead zone on a wide row.
+- An `accessibilityIdentifier` on a stack is copied onto every element inside it, hiding their
+  own identifiers. Put `.accessibilityElement(children: .contain)` before it (see `PostCard`).
+- Like and save state lives in `AppModel.engagement`, shared by every screen; draw a post
+  through `app.current(post)` and change it with `app.setLiked`/`setSaved`.
 - Colors come from `Palette` (the web app's palette as light/dark pairs). Don't type a color
   in a view.
 - Media on a server is private: images go through `RemoteImage`/`ImagePipeline` (it sends the

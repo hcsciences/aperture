@@ -35,14 +35,14 @@ struct SettingsView: View {
                     LabeledContent("Server", value: "Demo on this phone")
                 }
             } header: {
-                Text("Account")
+                SectionHeader("Account")
             } footer: {
                 if app.server != nil {
                     Text("Change your password, two-step sign-in and passkeys on the web. You can sign this phone out from there too.")
                 }
             }
 
-            Section("About") {
+            Section(heading: "About") {
                 LabeledContent("Version", value: AppInfo.version)
                 Link("Source code", destination: AppInfo.sourceURL)
             }

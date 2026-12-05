@@ -133,3 +133,36 @@ extension Int {
         self < 10_000 ? formatted() : formatted(.number.notation(.compactName).precision(.fractionLength(0...1)))
     }
 }
+
+/// A list section's heading in the text color, not the system's light gray, which read as
+/// disabled.
+struct SectionHeader: View {
+    var title: String
+
+    init(_ title: String) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Palette.ink)
+            .textCase(nil)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension Section where Parent == SectionHeader, Content: View, Footer == EmptyView {
+    /// A section under a `SectionHeader`.
+    @MainActor
+    init(heading: String, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { SectionHeader(heading) })
+    }
+}
+
+extension Collection {
+    /// The element at `index`, or nil when it's out of range.
+    subscript(safe index: Index) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
+}

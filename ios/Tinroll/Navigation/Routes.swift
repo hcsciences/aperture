@@ -4,6 +4,7 @@ import SwiftUI
 /// Screens pushed inside a tab's navigation stack.
 enum Route: Hashable {
     case profile(String)
+    case people(String, PeopleList)
     case post(Post)
     case postID(Int)
     case hashtag(String)
@@ -63,6 +64,7 @@ extension View {
         navigationDestination(for: Route.self) { route in
             switch route {
             case .profile(let username): ProfileView(username: username)
+            case .people(let username, let list): PeopleListView(username: username, list: list)
             case .post(let post): PostDetailView(postID: post.id, initial: post)
             case .postID(let id): PostDetailView(postID: id, initial: nil)
             case .hashtag(let name): HashtagView(name: name)

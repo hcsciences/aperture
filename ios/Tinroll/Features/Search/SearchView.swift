@@ -64,7 +64,7 @@ struct SearchView: View {
                     Text("No results for “\(query)”").foregroundStyle(Palette.muted)
                 }
                 if !results.users.isEmpty {
-                    Section("People") {
+                    Section(heading: "People") {
                         ForEach(results.users) { user in
                             Button { router.push(.profile(user.username)) } label: {
                                 HStack(spacing: Space.m) {
@@ -82,7 +82,7 @@ struct SearchView: View {
                     }
                 }
                 if !results.hashtags.isEmpty {
-                    Section("Hashtags") {
+                    Section(heading: "Hashtags") {
                         ForEach(results.hashtags) { tag in
                             Button { router.push(.hashtag(tag.name)) } label: {
                                 LabeledContent {
@@ -96,7 +96,7 @@ struct SearchView: View {
                     }
                 }
                 if !results.locations.isEmpty {
-                    Section("Places") {
+                    Section(heading: "Places") {
                         ForEach(results.locations) { place in
                             LabeledContent {
                                 Text(place.postsCount == 1 ? "1 post" : "\(place.postsCount.compact) posts")

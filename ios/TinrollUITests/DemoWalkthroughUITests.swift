@@ -40,9 +40,21 @@ final class DemoWalkthroughUITests: XCTestCase {
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(home.waitForExistence(timeout: 5))
 
+        // Like, then unlike, the first post: the heart flips each way. Then its page shows the
+        // same state as the feed.
+        let heart = app.buttons.matching(NSPredicate(format: "label IN {'Like', 'Unlike'}")).firstMatch
+        XCTAssertTrue(heart.waitForExistence(timeout: 5))
+        let before = heart.label
+        let flipped = before == "Like" ? "Unlike" : "Like"
+        heart.tap()
+        XCTAssertTrue(app.buttons[flipped].firstMatch.waitForExistence(timeout: 3), "the heart flips")
+        app.buttons[flipped].firstMatch.tap()
+        XCTAssertTrue(app.buttons[before].firstMatch.waitForExistence(timeout: 3), "and flips back")
+
         // A post's comments.
         app.buttons["Comments"].firstMatch.tap()
         XCTAssertTrue(element("post-detail").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons[before].firstMatch.waitForExistence(timeout: 3), "the post's page agrees")
         capture("03-post")
         goBack()
 
@@ -64,6 +76,17 @@ final class DemoWalkthroughUITests: XCTestCase {
         tab("Search")
         XCTAssertTrue(element("search").waitForExistence(timeout: 5))
         capture("06-explore")
+
+        // A reel from Explore, then its video full screen, then back.
+        element("grid-post-7").tap()
+        XCTAssertTrue(element("post-detail").waitForExistence(timeout: 5))
+        element("media-7").tap()
+        XCTAssertTrue(element("full-screen-video").waitForExistence(timeout: 5), "the video opens full screen")
+        capture("06b-full-screen-video")
+        element("close-video").tap()
+        XCTAssertTrue(element("post-detail").waitForExistence(timeout: 5))
+        goBack()
+        XCTAssertTrue(element("search").waitForExistence(timeout: 5))
         let field = app.searchFields.firstMatch
         field.tap()
         field.typeText("kyoto")
@@ -89,6 +112,17 @@ final class DemoWalkthroughUITests: XCTestCase {
         tab("Profile")
         XCTAssertTrue(element("profile").waitForExistence(timeout: 5))
         capture("10-profile")
+
+        // The counts open what they count.
+        element("stat-followers").tap()
+        XCTAssertTrue(element("people-followers").waitForExistence(timeout: 5), "followers open")
+        XCTAssertTrue(element("person-theo.lens").waitForExistence(timeout: 5))
+        capture("10b-followers")
+        goBack()
+        element("stat-following").tap()
+        XCTAssertTrue(element("people-following").waitForExistence(timeout: 5), "following opens")
+        goBack()
+        XCTAssertTrue(element("profile").waitForExistence(timeout: 5))
         app.buttons["Settings"].firstMatch.tap()
         XCTAssertTrue(element("settings").waitForExistence(timeout: 5))
         capture("11-settings")

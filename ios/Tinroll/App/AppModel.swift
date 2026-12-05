@@ -19,6 +19,8 @@ final class AppModel {
     var notice: String?
     /// Bumped after posting, so feeds and profiles reload.
     private(set) var contentVersion = 0
+    /// Likes and saves by post ID, shared by every screen (see Engagement.swift).
+    var engagement: [Int: Engagement] = [:]
 
     private let store: CredentialStore
 
@@ -109,6 +111,7 @@ final class AppModel {
         service = nil
         me = nil
         server = nil
+        engagement = [:]
         self.notice = notice
         phase = .welcome
     }

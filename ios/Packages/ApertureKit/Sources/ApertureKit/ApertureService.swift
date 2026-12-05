@@ -26,6 +26,10 @@ public protocol ApertureService: Sendable {
     func posts(of username: String, cursor: String?) async throws -> Page<Post>
     func highlights(of username: String) async throws -> [Highlight]
     func setFollowing(_ following: Bool, username: String) async throws
+    /// People who follow `username`, from `offset` (the server pages these lists by offset).
+    func followers(of username: String, offset: Int) async throws -> [UserSummary]
+    /// People `username` follows, from `offset`.
+    func following(of username: String, offset: Int) async throws -> [UserSummary]
 
     func search(_ query: String) async throws -> SearchResults
     func hashtag(_ name: String, cursor: String?) async throws -> HashtagPage
@@ -48,6 +52,9 @@ public protocol ApertureService: Sendable {
 
     func signOut() async
 }
+
+/// How many people a followers or following page asks for; a shorter page is the last.
+public let peoplePageSize = 50
 
 public struct ProfileChanges: Sendable, Equatable {
     public var name: String?
@@ -188,6 +195,19 @@ public struct LiveService: ApertureService {
 
     public func setFollowing(_ following: Bool, username: String) async throws {
         try await client.sendIgnoringResult(APIRequest(following ? .post : .delete, "/users/\(path(username))/follow"))
+    }
+
+    public func followers(of username: String, offset: Int) async throws -> [UserSummary] {
+        try await people("followers", of: username, offset: offset)
+    }
+
+    public func following(of username: String, offset: Int) async throws -> [UserSummary] {
+        try await people("following", of: username, offset: offset)
+    }
+
+    private func people(_ list: String, of username: String, offset: Int) async throws -> [UserSummary] {
+        let query = [URLQueryItem(name: "limit", value: String(peoplePageSize)), URLQueryItem(name: "offset", value: String(offset))]
+        return try await client.send(APIRequest(.get, "/users/\(path(username))/\(list)", query: query), as: DataList<UserSummary>.self).data
     }
 
     public func search(_ query: String) async throws -> SearchResults {

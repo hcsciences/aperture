@@ -1,4 +1,5 @@
 import ApertureKit
+import AVFoundation
 import SwiftUI
 
 /// A post in a feed: header, media with its date stamp, actions, likes and caption.
@@ -9,11 +10,19 @@ struct PostCard: View {
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     @State private var likeBurst = false
+    /// Which photo or video of a multi-item post is showing.
+    @State private var page = 0
+    @State private var fullScreen: FullScreenVideo?
+
+    /// The post with the newest like and save state, which another screen may have changed.
+    private var shown: Post { app.current(post) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            MediaCarousel(post: post) { toggleLike(forceOn: true) }
+            MediaCarousel(post: post, page: $page, onDoubleTap: { toggleLike(forceOn: true) }) { media, player in
+                fullScreen = FullScreenVideo(media: media, player: player)
+            }
                 .overlay {
                     Image(systemName: "heart.fill")
                         .font(.system(size: 96))
@@ -28,7 +37,15 @@ struct PostCard: View {
             details
         }
         .padding(.bottom, Space.l)
+        // A container, so the elements inside keep their own identifiers.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("post-\(post.id)")
+        .fullScreenCover(item: $fullScreen) { video in
+            FullScreenVideoView(post: post, video: video) {
+                fullScreen = nil
+                if !showsAllComments { router.push(.post(post)) }
+            }
+        }
     }
 
     private var header: some View {
@@ -70,12 +87,12 @@ struct PostCard: View {
     private var actions: some View {
         HStack(spacing: Space.l) {
             Button { toggleLike() } label: {
-                Image(systemName: post.viewerHasLiked ? "heart.fill" : "heart")
-                    .foregroundStyle(post.viewerHasLiked ? Palette.heart : Palette.ink)
+                Image(systemName: shown.viewerHasLiked ? "heart.fill" : "heart")
+                    .foregroundStyle(shown.viewerHasLiked ? Palette.heart : Palette.ink)
                     .contentTransition(.symbolEffect(.replace))
             }
-            .sensoryFeedback(.impact(weight: .light), trigger: post.viewerHasLiked) { _, liked in liked }
-            .accessibilityLabel(post.viewerHasLiked ? "Unlike" : "Like")
+            .sensoryFeedback(.impact(weight: .light), trigger: shown.viewerHasLiked) { _, liked in liked }
+            .accessibilityLabel(shown.viewerHasLiked ? "Unlike" : "Like")
 
             Button { router.push(.post(post)) } label: { Image(systemName: "bubble.right") }
                 .accessibilityLabel("Comments")
@@ -84,22 +101,27 @@ struct PostCard: View {
             Spacer()
 
             Button { toggleSave() } label: {
-                Image(systemName: post.viewerHasSaved ? "bookmark.fill" : "bookmark")
+                Image(systemName: shown.viewerHasSaved ? "bookmark.fill" : "bookmark")
                     .contentTransition(.symbolEffect(.replace))
             }
-            .accessibilityLabel(post.viewerHasSaved ? "Remove from saved" : "Save")
+            .accessibilityLabel(shown.viewerHasSaved ? "Remove from saved" : "Save")
         }
         .font(.title3)
         .foregroundStyle(Palette.ink)
         .buttonStyle(.plain)
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.m)
+        .overlay {
+            if post.media.count > 1 {
+                PageDots(count: post.media.count, current: page)
+            }
+        }
     }
 
     private var details: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            if !post.hideLikeCount, post.likesCount > 0 {
-                Text(post.likesCount == 1 ? "1 like" : "\(post.likesCount.compact) likes")
+            if !post.hideLikeCount, shown.likesCount > 0 {
+                Text(shown.likesCount == 1 ? "1 like" : "\(shown.likesCount.compact) likes")
                     .font(.subheadline.weight(.semibold))
             }
             if let caption = post.caption, !caption.isEmpty {
@@ -142,43 +164,31 @@ struct PostCard: View {
                 try? await Task.sleep(for: .milliseconds(650))
                 withAnimation(.easeOut(duration: 0.2)) { likeBurst = false }
             }
-            if post.viewerHasLiked { return }
         }
-        let liked = !post.viewerHasLiked
-        post.viewerHasLiked = liked
-        post.likesCount += liked ? 1 : -1
-        Task {
-            do {
-                try await app.service?.setLiked(liked, postID: post.id)
-            } catch {
-                post.viewerHasLiked = !liked
-                post.likesCount += liked ? -1 : 1
-                app.handle(error)
-            }
-        }
+        app.setLiked(forceOn || !shown.viewerHasLiked, on: post)
     }
 
     private func toggleSave() {
-        let saved = !post.viewerHasSaved
-        post.viewerHasSaved = saved
-        Task {
-            do {
-                try await app.service?.setSaved(saved, postID: post.id)
-            } catch {
-                post.viewerHasSaved = !saved
-                app.handle(error)
-            }
-        }
+        app.setSaved(!shown.viewerHasSaved, on: post)
     }
 }
 
 /// A post's photos and videos, swipeable when there are several, with the date stamp in the
-/// corner. Double-tap likes.
+/// corner. Double-tap likes. A video plays while most of it is on screen and it's the item
+/// showing.
 struct MediaCarousel: View {
     var post: Post
+    @Binding var page: Int
     var onDoubleTap: () -> Void
+    /// A tap on a video: open it full screen, with the player already playing it if there is one.
+    var onOpenVideo: (MediaItem, AVQueuePlayer?) -> Void = { _, _ in }
 
-    @State private var page = 0
+    @State private var onScreen = false
+    @State private var handle = VideoHandle()
+
+    private var current: MediaItem? {
+        post.media.count > 1 ? post.media[safe: page] : post.cover
+    }
 
     var body: some View {
         let ratio = post.cover?.feedAspectRatio ?? 1
@@ -188,15 +198,17 @@ struct MediaCarousel: View {
                 if post.media.count > 1 {
                     TabView(selection: $page) {
                         ForEach(Array(post.media.enumerated()), id: \.element.id) { index, item in
-                            MediaItemView(item: item, maxSize: 1200).tag(index)
+                            MediaItemView(item: item, maxSize: 1200, playsVideo: true, isActive: onScreen && page == index, handle: handle)
+                                .tag(index)
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
                 } else if let item = post.cover {
-                    MediaItemView(item: item, maxSize: 1200)
+                    MediaItemView(item: item, maxSize: 1200, playsVideo: true, isActive: onScreen, handle: handle)
                 }
             }
             .clipped()
+            .onScrollVisibilityChange(threshold: 0.6) { onScreen = $0 }
             .overlay(alignment: .bottomTrailing) {
                 DateStampView(date: post.displayAt, height: 13, style: post.isScheduled ? .outlined : .lit)
                     .padding(Space.m)
@@ -222,23 +234,51 @@ struct MediaCarousel: View {
             }
             .contentShape(.rect)
             .onTapGesture(count: 2, perform: onDoubleTap)
+            .onTapGesture {
+                if let item = current, item.isVideo { onOpenVideo(item, handle.player) }
+            }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(post.cover?.altText ?? "Photo by \(post.author.username)")
+            .accessibilityLabel(current?.altText ?? "\(current?.isVideo == true ? "Video" : "Photo") by \(post.author.username)")
+            .accessibilityHint(current?.isVideo == true ? "Opens full screen" : "")
             .accessibilityAction(named: "Like", onDoubleTap)
+            .accessibilityIdentifier("media-\(post.id)")
     }
 }
 
-/// One photo, or a video's poster with a play badge (videos play in Reels and in a post).
+/// One photo, or a video: playing when `playsVideo` (pausing while not `isActive`), else its
+/// poster.
 struct MediaItemView: View {
     var item: MediaItem
     var maxSize: CGFloat
     var playsVideo = false
+    var isActive = true
+    var handle: VideoHandle?
 
     var body: some View {
         if item.isVideo, playsVideo {
-            LoopingVideoView(media: item)
+            LoopingVideoView(media: item, isActive: isActive, handle: handle)
         } else {
             RemoteImage(url: item.isVideo ? (item.posterURL ?? item.thumbnailURL) : item.url, maxSize: maxSize)
         }
+    }
+}
+
+/// Dots under a multi-item post, one per photo or video, the current one wider and in the
+/// action color.
+struct PageDots: View {
+    var count: Int
+    var current: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<count, id: \.self) { index in
+                Capsule()
+                    .fill(index == current ? Palette.action : Palette.muted.opacity(0.35))
+                    .frame(width: index == current ? 14 : 6, height: 6)
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: current)
+        .accessibilityElement()
+        .accessibilityLabel("Item \(current + 1) of \(count)")
     }
 }

@@ -66,6 +66,9 @@ private struct ReelPage: View {
     @Environment(AppModel.self) private var app
     @State private var showingComments = false
 
+    /// The reel with the newest like state, which another screen may have changed.
+    private var shown: Post { app.current(post) }
+
     var body: some View {
         ZStack(alignment: .bottom) {
             if let media = post.cover {
@@ -73,6 +76,9 @@ private struct ReelPage: View {
                     .id(media.id)
             }
             LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+                .allowsHitTesting(false)
+            // A shade at the top, so the white "Reels" title reads on a bright video.
+            LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.22))
                 .allowsHitTesting(false)
             HStack(alignment: .bottom, spacing: Space.l) {
                 VStack(alignment: .leading, spacing: Space.s) {
@@ -92,7 +98,7 @@ private struct ReelPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(spacing: Space.xl) {
-                    actionButton(post.viewerHasLiked ? "heart.fill" : "heart", count: post.hideLikeCount ? nil : post.likesCount, tint: post.viewerHasLiked ? Palette.heart : .white, label: post.viewerHasLiked ? "Unlike" : "Like") {
+                    actionButton(shown.viewerHasLiked ? "heart.fill" : "heart", count: post.hideLikeCount ? nil : shown.likesCount, tint: shown.viewerHasLiked ? Palette.heart : .white, label: shown.viewerHasLiked ? "Unlike" : "Like") {
                         toggleLike()
                     }
                     actionButton("bubble.right", count: post.commentsCount, tint: .white, label: "Comments") {
@@ -135,17 +141,6 @@ private struct ReelPage: View {
     }
 
     private func toggleLike() {
-        let liked = !post.viewerHasLiked
-        post.viewerHasLiked = liked
-        post.likesCount += liked ? 1 : -1
-        Task {
-            do {
-                try await app.service?.setLiked(liked, postID: post.id)
-            } catch {
-                post.viewerHasLiked = !liked
-                post.likesCount += liked ? -1 : 1
-                app.handle(error)
-            }
-        }
+        app.setLiked(!shown.viewerHasLiked, on: post)
     }
 }

@@ -73,6 +73,24 @@ final class LocalServerSignInUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["home"].firstMatch.waitForExistence(timeout: 15), "the feed appears")
         sleep(2)
         capture(app, "sign-in-4-feed")
+
+        // A reel plays: its sound button appears only once the player has the video.
+        app.tabBars.buttons["Reels"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["reels"].firstMatch.waitForExistence(timeout: 10))
+        let sound = app.buttons["Turn sound on"].firstMatch
+        let plays = sound.waitForExistence(timeout: 15)
+        capture(app, "sign-in-5-reel")
+        XCTAssertTrue(plays, "the first reel's video loads")
+
+        // Your followers, from the server's list.
+        app.tabBars.buttons["Profile"].firstMatch.tap()
+        let followers = app.descendants(matching: .any)["stat-followers"].firstMatch
+        XCTAssertTrue(followers.waitForExistence(timeout: 10))
+        followers.tap()
+        let person = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'person-'")).firstMatch
+        let listed = person.waitForExistence(timeout: 10)
+        capture(app, "sign-in-6-followers")
+        XCTAssertTrue(listed, "followers load from the server")
     }
 
     /// Web fields in the browser sheet sometimes need a second tap before they take the keyboard

@@ -100,7 +100,7 @@ struct CreateView: View {
                             .background(.black, in: .rect(cornerRadius: 6))
                     }
                 } header: {
-                    Text("When")
+                    SectionHeader("When")
                 } footer: {
                     switch when {
                     case .now: Text("Shows with today's date.")

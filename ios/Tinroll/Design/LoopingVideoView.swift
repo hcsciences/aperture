@@ -9,15 +9,31 @@ struct LoopingVideoView: View {
     var media: MediaItem
     var loops = true
     var isActive = true
+    /// Fill the frame (cropping), or fit inside it (full screen).
+    var fills = true
+    /// Given the player while this video is the active one, so a full-screen view can take it.
+    var handle: VideoHandle?
 
     @Environment(AppModel.self) private var app
     @State private var player: AVQueuePlayer?
     @State private var looper: AVPlayerLooper?
-    @State private var muted = true
+    @State private var muted: Bool
     @State private var demoPhase = false
 
+    init(media: MediaItem, loops: Bool = true, isActive: Bool = true, startsMuted: Bool = true,
+         fills: Bool = true, handle: VideoHandle? = nil) {
+        self.media = media
+        self.loops = loops
+        self.isActive = isActive
+        self.fills = fills
+        self.handle = handle
+        _muted = State(initialValue: startsMuted)
+    }
+
     var body: some View {
-        ZStack {
+        // The frame comes from the container: a filled poster mustn't widen it (on a reel it
+        // pushed the caption off the screen's edge).
+        Color.clear.overlay {
             if let demo = DemoImage.parse(media.url) {
                 DemoArtwork(seed: demo.seed, label: demo.label)
                     .scaleEffect(demoPhase ? 1.12 : 1)
@@ -26,7 +42,7 @@ struct LoopingVideoView: View {
             } else {
                 RemoteImage(url: media.posterURL ?? media.thumbnailURL, maxSize: 1200)
                 if let player {
-                    VideoSurface(player: player)
+                    VideoSurface(player: player, fills: fills)
                         .transition(.opacity)
                 }
             }
@@ -50,7 +66,12 @@ struct LoopingVideoView: View {
         }
         .task(id: media.id) { await prepare() }
         .onChange(of: isActive) { _, active in
-            if active { player?.play() } else { player?.pause() }
+            if active {
+                player?.play()
+                handle?.player = player
+            } else {
+                player?.pause()
+            }
         }
         .onDisappear {
             player?.pause()
@@ -71,7 +92,10 @@ struct LoopingVideoView: View {
                 queue.insert(item, after: nil)
             }
             withAnimation(.easeOut(duration: 0.2)) { player = queue }
-            if isActive { queue.play() }
+            if isActive {
+                queue.play()
+                handle?.player = queue
+            }
         } catch {
             app.handle(error)
         }
@@ -79,12 +103,13 @@ struct LoopingVideoView: View {
 }
 
 /// A bare AVPlayerLayer: no controls, fills its frame.
-private struct VideoSurface: UIViewRepresentable {
+struct VideoSurface: UIViewRepresentable {
     var player: AVPlayer
+    var fills = true
 
     func makeUIView(context: Context) -> PlayerView {
         let view = PlayerView()
-        view.playerLayer.videoGravity = .resizeAspectFill
+        view.playerLayer.videoGravity = fills ? .resizeAspectFill : .resizeAspect
         view.playerLayer.player = player
         return view
     }
@@ -97,4 +122,11 @@ private struct VideoSurface: UIViewRepresentable {
         override class var layerClass: AnyClass { AVPlayerLayer.self }
         var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
     }
+}
+
+/// Holds the player of the video that's playing in a feed item, so tapping it can open the same
+/// player full screen: it carries on from the same moment instead of loading again.
+@MainActor
+final class VideoHandle {
+    weak var player: AVQueuePlayer?
 }

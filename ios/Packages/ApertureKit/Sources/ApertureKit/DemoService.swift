@@ -159,6 +159,23 @@ public actor DemoService: ApertureService {
         highlights[username] ?? []
     }
 
+    /// Everyone in the demo follows Maya and each other; Maya follows `following`.
+    public func followers(of username: String, offset: Int) async throws -> [UserSummary] {
+        guard offset == 0 else { return [] }
+        return users.values
+            .filter { $0.username != username && ($0.username != meUsername || following.contains(username)) }
+            .map(\.summary)
+            .sorted { $0.username < $1.username }
+    }
+
+    public func following(of username: String, offset: Int) async throws -> [UserSummary] {
+        guard offset == 0 else { return [] }
+        return users.values
+            .filter { $0.username != username && (username != meUsername || following.contains($0.username)) }
+            .map(\.summary)
+            .sorted { $0.username < $1.username }
+    }
+
     public func setFollowing(_ follow: Bool, username: String) async throws {
         if follow { following.insert(username) } else { following.remove(username) }
         if var profile = users[username] {

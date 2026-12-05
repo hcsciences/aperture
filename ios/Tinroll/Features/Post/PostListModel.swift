@@ -27,6 +27,7 @@ final class PostListModel {
         do {
             let page = try await loader(nil)
             posts = page.data
+            app.remember(page.data)
             nextCursor = page.nextCursor
             error = nil
         } catch {
@@ -43,6 +44,7 @@ final class PostListModel {
             let page = try await loader(cursor)
             let known = Set(posts.map(\.id))
             posts += page.data.filter { !known.contains($0.id) }
+            app.remember(page.data)
             nextCursor = page.nextCursor
         } catch {
             app.handle(error)
