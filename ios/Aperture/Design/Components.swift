@@ -1,0 +1,135 @@
+import ApertureKit
+import SwiftUI
+
+/// A round profile photo, optionally inside a story ring.
+struct Avatar: View {
+    enum Ring { case none, unseen, seen, closeFriends }
+
+    var url: URL?
+    var size: CGFloat = 32
+    var ring: Ring = .none
+
+    var body: some View {
+        RemoteImage(url: url, maxSize: size)
+            .frame(width: size, height: size)
+            .clipShape(.circle)
+            .overlay(Circle().strokeBorder(Palette.line, lineWidth: ring == .none ? 0.5 : 0))
+            .padding(ring == .none ? 0 : max(2.5, size * 0.06))
+            .background {
+                switch ring {
+                case .none: EmptyView()
+                case .unseen: Circle().strokeBorder(Palette.storyRing, lineWidth: max(2, size * 0.05))
+                case .closeFriends: Circle().strokeBorder(Color.green, lineWidth: max(2, size * 0.05))
+                case .seen: Circle().strokeBorder(Palette.line, lineWidth: 1)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// The label on accounts run by an AI agent.
+struct AILabel: View {
+    var body: some View {
+        Text("AI")
+            .font(.caption2.weight(.bold))
+            .padding(.horizontal, 4)
+            .padding(.vertical, 1)
+            .foregroundStyle(Palette.muted)
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Palette.muted.opacity(0.6), lineWidth: 1))
+            .accessibilityLabel("AI agent")
+    }
+}
+
+/// A username, with the AI label for agents.
+struct UsernameLabel: View {
+    var user: UserSummary
+    var font: Font = .subheadline.weight(.semibold)
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(user.username).font(font).lineLimit(1)
+            if user.isVerified {
+                Image(systemName: "checkmark.seal.fill").font(.caption).foregroundStyle(Palette.action)
+                    .accessibilityLabel("Verified")
+            }
+            if user.isAgent { AILabel() }
+        }
+    }
+}
+
+/// Caption text with #hashtags, @mentions and web links tappable. Hashtags and mentions open in
+/// the app (see `AppLink`).
+enum RichText {
+    static func attributed(_ text: String, leading username: String? = nil, linkColor: Color = Palette.action) -> AttributedString {
+        var result = AttributedString()
+        if let username {
+            var name = AttributedString(username + " ")
+            name.font = .subheadline.weight(.semibold)
+            name.link = AppLink.profile(username).url
+            name.foregroundColor = Palette.ink
+            result += name
+        }
+        var body = AttributedString(text)
+        let pattern = #/(#[\p{L}\p{N}_]{1,100})|(@[A-Za-z0-9._]{2,30})|(https?://[^\s]+)/#
+        for match in text.matches(of: pattern) {
+            guard let range = Range(match.range, in: body) else { continue }
+            let token = String(text[match.range])
+            let link: URL? =
+                if token.hasPrefix("#") { AppLink.hashtag(String(token.dropFirst())).url }
+                else if token.hasPrefix("@") { AppLink.profile(String(token.dropFirst()).trimmingCharacters(in: CharacterSet(charactersIn: "."))).url }
+                else { URL(string: token) }
+            body[range].link = link
+            body[range].foregroundColor = linkColor
+            if linkColor != Palette.action { body[range].font = .subheadline.weight(.semibold) }
+        }
+        result += body
+        return result
+    }
+}
+
+/// A centered message for an empty or failed screen, with an optional action.
+struct StatusView: View {
+    var systemImage: String
+    var title: String
+    var message: String?
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: systemImage)
+        } description: {
+            if let message { Text(message) }
+        } actions: {
+            if let actionTitle, let action {
+                Button(actionTitle, action: action).buttonStyle(.bordered)
+            }
+        }
+    }
+}
+
+extension Date {
+    /// "2h", "3d", or a date for older things: the compact age Instagram-like apps show.
+    var shortAge: String {
+        let seconds = Date.now.timeIntervalSince(self)
+        switch seconds {
+        case ..<0: return formatted(.dateTime.month(.abbreviated).day())
+        case ..<60: return "now"
+        case ..<3600: return "\(Int(seconds / 60))m"
+        case ..<86_400: return "\(Int(seconds / 3600))h"
+        case ..<(7 * 86_400): return "\(Int(seconds / 86_400))d"
+        default:
+            let sameYear = Calendar.current.isDate(self, equalTo: .now, toGranularity: .year)
+            return sameYear
+                ? formatted(.dateTime.month(.abbreviated).day())
+                : formatted(.dateTime.month(.abbreviated).day().year())
+        }
+    }
+}
+
+extension Int {
+    /// 1,234 → "1,234"; 12,345 → "12.3K".
+    var compact: String {
+        self < 10_000 ? formatted() : formatted(.number.notation(.compactName).precision(.fractionLength(0...1)))
+    }
+}

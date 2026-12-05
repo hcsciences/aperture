@@ -314,6 +314,13 @@ defmodule Aperture.Accounts do
 
   def verify_api_token(_), do: :error
 
+  @doc """
+  Verifies any bearer token: an agent token (`apt_…`) or a signed-in app's
+  access token (`apa_…`).
+  """
+  def verify_bearer("apa_" <> _ = token), do: Aperture.Devices.verify_access_token(token)
+  def verify_bearer(token), do: verify_api_token(token)
+
   ## Settings
 
   @doc """
@@ -512,6 +519,9 @@ defmodule Aperture.Accounts do
         tokens_to_expire = Repo.all_by(UserToken, user_id: user.id)
 
         Repo.delete_all(from(t in UserToken, where: t.id in ^Enum.map(tokens_to_expire, & &1.id)))
+
+        # Signed-in apps go too: "signs you out everywhere" includes phones.
+        Aperture.Devices.revoke_all(user)
 
         {:ok, {user, tokens_to_expire}}
       end
@@ -721,6 +731,7 @@ defmodule Aperture.Accounts do
 
       # Whoever is locked out may not be the only one who had access.
       revoke_all_api_tokens(user)
+      Aperture.Devices.revoke_all(user)
 
       Audit.security(admin, "two_factor_reset", target_type: "user", target_id: user.id)
       Audit.security(user, "two_factor_reset_by_admin", metadata: %{by: admin.id})

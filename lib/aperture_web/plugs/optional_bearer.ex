@@ -14,7 +14,7 @@ defmodule ApertureWeb.Plugs.OptionalBearer do
         conn
 
       token ->
-        case Aperture.Accounts.verify_api_token(token) do
+        case Aperture.Accounts.verify_bearer(token) do
           {:ok, scope} -> assign(conn, :current_scope, scope)
           :error -> conn |> send_resp(401, "") |> halt()
         end

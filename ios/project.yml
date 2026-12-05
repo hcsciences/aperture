@@ -1,0 +1,95 @@
+# project.yml — the source of truth for Aperture.xcodeproj. Regenerate with `xcodegen generate`.
+name: Aperture
+
+options:
+  deploymentTarget:
+    iOS: "26.0"
+
+settings:
+  base:
+    # Swift 6 language mode; strict concurrency comes with it.
+    SWIFT_VERSION: "6.0"
+    # Lives here, not in Xcode: `xcodegen generate` discards a team set only in Xcode.
+    DEVELOPMENT_TEAM: HRZ5TR595Y
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Set so Xcode's "Update to recommended settings" prompt never writes into the project.
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: YES
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+
+packages:
+  ApertureKit:
+    path: Packages/ApertureKit
+
+targets:
+  Aperture:
+    type: application
+    platform: iOS
+    sources:
+      - path: Aperture
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hcsciences.aperture
+        # iPhone only. Adding iPad later is fine; dropping it after shipping is not (App Store
+        # error 90101).
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    # An explicit Info.plist: the generated-plist route never emits the top-level
+    # CFBundleIconName that App Store validation reads.
+    info:
+      path: Aperture/Info.plist
+      properties:
+        CFBundleDisplayName: Aperture
+        CFBundleIconName: AppIcon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # Servers on a home network (http://192.168.1.20:4000, macmini.local) during setup.
+        # Anything on the internet must be HTTPS; ServerAddress refuses plain HTTP there too.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        # Only standard HTTPS through the OS. Answered here so TestFlight builds aren't held
+        # for "Missing Compliance".
+        ITSAppUsesNonExemptEncryption: false
+    dependencies:
+      - package: ApertureKit
+        product: ApertureKit
+
+  ApertureUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ApertureUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hcsciences.aperture.uitests
+        TARGETED_DEVICE_FAMILY: "1"
+        # XcodeGen doesn't default this; without it there's no Info.plist and signing fails.
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: Aperture
+
+schemes:
+  Aperture:
+    shared: true
+    build:
+      targets:
+        Aperture: all
+        ApertureUITests: [test]
+    run:
+      config: Debug
+    test:
+      targets:
+        - ApertureUITests
+        - package: ApertureKit/ApertureKitTests
+      # Empty unless xcodebuild is given APERTURE_SCREENSHOTS_DIR=<dir> as a build setting.
+      environmentVariables:
+        APERTURE_SCREENSHOTS_DIR: $(APERTURE_SCREENSHOTS_DIR)
+        # LocalServerSignInUITests skips unless all three are given.
+        APERTURE_TEST_SERVER: $(APERTURE_TEST_SERVER)
+        APERTURE_TEST_LOGIN: $(APERTURE_TEST_LOGIN)
+        APERTURE_TEST_PASSWORD: $(APERTURE_TEST_PASSWORD)

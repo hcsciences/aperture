@@ -48,6 +48,17 @@ defmodule ApertureWeb.Router do
   scope "/api/v1", ApertureWeb do
     pipe_through :api
     get "/openapi.json", ApiController, :openapi
+    # Public facts the apps read before signing in.
+    get "/server", OAuthController, :server_info
+  end
+
+  # App sign-in (see Aperture.Devices). The token endpoints take no session or
+  # CSRF token: the app proves itself with the code and its PKCE verifier, or
+  # with a refresh token.
+  scope "/oauth", ApertureWeb do
+    pipe_through :api
+    post "/token", OAuthController, :token
+    post "/revoke", OAuthController, :revoke
   end
 
   scope "/api/v1", ApertureWeb do
@@ -139,6 +150,11 @@ defmodule ApertureWeb.Router do
     end
 
     post "/users/update-password", UserSessionController, :update_password
+
+    # The browser half of app sign-in: needs a signed-in session, so the
+    # password, two-step sign-in and passkeys all work as on the web.
+    get "/oauth/authorize", OAuthController, :authorize
+    post "/oauth/authorize", OAuthController, :decide
   end
 
   scope "/", ApertureWeb do

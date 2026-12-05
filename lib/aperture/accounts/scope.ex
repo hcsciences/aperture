@@ -18,9 +18,9 @@ defmodule Aperture.Accounts.Scope do
 
   alias Aperture.Accounts.User
 
-  # A browser session (api_token nil) may do anything its user can. An API
-  # token is limited to its scopes.
-  defstruct user: nil, api_token: nil, scopes: :all
+  # A browser session or a signed-in app (`device`) may do anything its user
+  # can. An API token is limited to its scopes.
+  defstruct user: nil, api_token: nil, device: nil, scopes: :all
 
   @doc """
   Creates a scope for the given user.

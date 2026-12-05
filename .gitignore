@@ -50,3 +50,9 @@ npm-debug.log
 
 # Local cache from the impeccable design checker
 /.impeccable/hook.cache.json
+
+# iPhone app: build output and per-user Xcode state
+/ios/.build/
+/ios/Packages/ApertureKit/.build/
+/ios/Packages/ApertureKit/.swiftpm/
+xcuserdata/

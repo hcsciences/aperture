@@ -84,6 +84,28 @@ Aperture is meant for a family or a small group, so it is private by default.
 - **Browser hardening.** A strict content security policy, HSTS over HTTPS,
   and no third-party scripts, fonts or trackers.
 
+## iPhone app
+
+`ios/` holds a native SwiftUI app for iPhone (iOS 26+). It connects to any Aperture server:
+type its address, then sign in on the server's own sign-in page in a private browser sheet.
+Password, two-step sign-in and passkeys all work there, and the app never sees them. The
+server gives the phone its own tokens: a one-hour access token and a 90-day refresh token
+that rotates on each use. A reused refresh token signs the phone out, and you can sign it out
+yourself from **Login and security**. Tokens are kept in the iOS Keychain on that device only.
+
+The app covers the feed, stories, posts and comments, reels, search and hashtags, profiles
+and highlights, activity, messages, and posting photos, videos and stories dated now,
+backdated or scheduled. **Try the demo** on the first screen runs entirely on the phone with
+sample accounts.
+
+```bash
+brew install xcodegen
+bash ios/Scripts/test.sh     # package tests, then the app's tests on a simulator
+open ios/Aperture.xcodeproj
+```
+
+See `ios/CLAUDE.md` for the layout. Push notifications aren't built yet.
+
 ## Stack
 
 - Elixir 1.20.5 and Erlang/OTP 29.1.3 (`.tool-versions`)

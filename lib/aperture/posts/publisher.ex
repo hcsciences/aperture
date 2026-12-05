@@ -28,6 +28,7 @@ defmodule Aperture.Posts.Publisher do
     if rem(ticks, @purge_every) == 0 do
       safely(fn -> Aperture.Media.purge_orphans() end)
       safely(fn -> Aperture.Audit.prune() end)
+      safely(fn -> Aperture.Devices.prune() end)
     end
 
     schedule()

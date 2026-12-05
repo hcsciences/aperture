@@ -9,7 +9,7 @@ defmodule ApertureWeb.Plugs.ApiAuth do
 
   def call(conn, _opts) do
     with token when is_binary(token) <- extract_token(conn),
-         {:ok, scope} <- Aperture.Accounts.verify_api_token(token) do
+         {:ok, scope} <- Aperture.Accounts.verify_bearer(token) do
       assign(conn, :current_scope, scope)
     else
       _ -> unauthorized(conn)

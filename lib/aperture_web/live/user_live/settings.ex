@@ -277,6 +277,33 @@ defmodule ApertureWeb.UserLive.Settings do
             </ul>
           </section>
 
+          <section :if={@devices != []} id="devices">
+            <.header>
+              Apps<:subtitle>
+                Phones signed in to the Aperture app.
+              </:subtitle>
+            </.header>
+            <ul class="divide-y divide-line rounded-xl ring-1 ring-line">
+              <li
+                :for={d <- @devices}
+                id={"device-#{d.id}"}
+                class="flex items-center gap-3 px-4 py-3 text-sm"
+              >
+                <.icon name="hero-device-phone-mobile" class="size-5 text-muted" />
+                <div class="min-w-0 flex-1">
+                  <p class="truncate font-semibold">{d.name}</p>
+                  <p class="text-muted">
+                    {d.ip || "unknown address"} · last used {Calendar.strftime(
+                      d.last_used_at || d.inserted_at,
+                      "%b %-d, %H:%M"
+                    )}
+                  </p>
+                </div>
+                <.button size="sm" phx-click="device_sign_out" phx-value-id={d.id}>Sign out</.button>
+              </li>
+            </ul>
+          </section>
+
           <section id="security-activity">
             <.header>
               Recent security activity<:subtitle>
@@ -520,6 +547,12 @@ defmodule ApertureWeb.UserLive.Settings do
     {:noreply, socket |> load_security(user) |> put_flash(:info, "Signed out.")}
   end
 
+  def handle_event("device_sign_out", %{"id" => id}, socket) do
+    user = socket.assigns.user
+    Aperture.Devices.revoke_device(user, id)
+    {:noreply, socket |> load_security(user) |> put_flash(:info, "Signed out.")}
+  end
+
   def handle_event("delete_account", %{"confirm" => confirm}, socket) do
     user = socket.assigns.current_scope.user
 
@@ -537,6 +570,7 @@ defmodule ApertureWeb.UserLive.Settings do
       passkeys: TwoFactor.list_passkeys(user),
       recovery_left: TwoFactor.remaining_recovery_codes(user),
       sessions: Accounts.list_user_sessions(user),
+      devices: Aperture.Devices.list_devices(user),
       activity: Audit.list_security(user, 30)
     )
   end
@@ -601,6 +635,9 @@ defmodule ApertureWeb.UserLive.Settings do
     "recovery_codes_regenerated" => "New recovery codes made",
     "two_factor_reset_by_admin" => "An admin turned off two-step sign-in",
     "session_signed_out" => "A browser was signed out",
+    "device_signed_in" => "The app was signed in on a phone",
+    "device_signed_out" => "A phone was signed out of the app",
+    "device_token_reused" => "A phone was signed out: its sign-in was used twice",
     "token_created" => "API token created",
     "token_revoked" => "API token revoked",
     "account_created" => "Account created",

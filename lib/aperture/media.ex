@@ -674,6 +674,9 @@ defmodule Aperture.Media do
   defp ffprobe,
     do: Application.get_env(:aperture, :ffprobe_path) || System.find_executable("ffprobe")
 
+  @doc "Whether this server can take video uploads (it needs ffmpeg)."
+  def video_uploads?, do: not is_nil(ffmpeg())
+
   defp ffmpeg,
     do: Application.get_env(:aperture, :ffmpeg_path) || System.find_executable("ffmpeg")
 
