@@ -25,6 +25,8 @@ final class LocalServerSignInUITests: XCTestCase {
 
         let app = XCUIApplication()
         app.launchArguments = ["-signedOut"]
+        // Video links arrive slowly, as on a phone away from the server.
+        app.launchEnvironment["APERTURE_TEST_VIDEO_DELAY_MS"] = "1500"
         app.launch()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         if springboard.alerts.buttons["Not Now"].waitForExistence(timeout: 2) {
@@ -74,13 +76,27 @@ final class LocalServerSignInUITests: XCTestCase {
         sleep(2)
         capture(app, "sign-in-4-feed")
 
-        // A reel plays: its sound button appears only once the player has the video.
+        // A reel plays (the video reports "playing" once its player is running).
         app.tabBars.buttons["Reels"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["reels"].firstMatch.waitForExistence(timeout: 10))
-        let sound = app.buttons["Turn sound on"].firstMatch
-        let plays = sound.waitForExistence(timeout: 15)
+        let playing = app.descendants(matching: .any).matching(NSPredicate(format: "value == 'playing'")).firstMatch
+        let plays = playing.waitForExistence(timeout: 15)
         capture(app, "sign-in-5-reel")
-        XCTAssertTrue(plays, "the first reel's video loads")
+        XCTAssertTrue(plays, "the first reel plays")
+
+        // A video from your profile's grid plays on its page without a tap. (Looked for inside
+        // the page only: the Reels tab's player is elsewhere in the tree.)
+        app.tabBars.buttons["Profile"].firstMatch.tap()
+        let videoTile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Video from'")).firstMatch
+        XCTAssertTrue(videoTile.waitForExistence(timeout: 10), "the seed gives maya a video")
+        videoTile.tap()
+        let page = app.descendants(matching: .any)["post-detail"].firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 10))
+        let playingOnPage = page.descendants(matching: .any).matching(NSPredicate(format: "value == 'playing'")).firstMatch
+        let playsOnPage = playingOnPage.waitForExistence(timeout: 15)
+        capture(app, "sign-in-5b-post-page")
+        XCTAssertTrue(playsOnPage, "the video plays on the post's page")
+        app.buttons["BackButton"].firstMatch.tap()
 
         // Your followers, from the server's list.
         app.tabBars.buttons["Profile"].firstMatch.tap()

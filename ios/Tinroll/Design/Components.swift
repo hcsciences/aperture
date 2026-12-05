@@ -166,3 +166,43 @@ extension Collection {
         indices.contains(index) ? self[index] : nil
     }
 }
+
+/// A caption cut to `lineLimit` lines, with "more" under it when it's cut, which shows the
+/// rest (and "less" folds it again). Links in it (#tags, @people) stay tappable.
+struct ExpandableCaption: View {
+    var text: AttributedString
+    var lineLimit: Int
+    var moreColor: Color = Palette.muted
+
+    @State private var expanded = false
+    @State private var fullHeight: CGFloat = 0
+    @State private var shownHeight: CGFloat = 0
+
+    private var cut: Bool { fullHeight > shownHeight + 1 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(text)
+                .lineLimit(expanded ? nil : lineLimit)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
+                // The whole caption, unseen, to tell whether the shown one is cut.
+                .background(alignment: .topLeading) {
+                    Text(text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .hidden()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                        .accessibilityHidden(true)
+                }
+            if cut || expanded {
+                Button(expanded ? "less" : "more") {
+                    withAnimation(.snappy(duration: 0.25)) { expanded.toggle() }
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(moreColor)
+                .buttonStyle(.plain)
+                .accessibilityLabel(expanded ? "Show less of the caption" : "Show the whole caption")
+            }
+        }
+    }
+}

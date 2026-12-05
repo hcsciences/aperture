@@ -97,7 +97,7 @@ struct DemoData {
                  caption: "A new series drops next week. #film",
                  displayAt: now.addingTimeInterval(4 * 86_400), isScheduled: true),
             Post(id: 5, author: theo.summary, media: [photo(7, "Facade")],
-                 caption: "Lines and light. #architecture", location: "Milan",
+                 caption: "Lines and light. Walked past this facade every morning for a month before the sun finally hit it at the right angle: twenty minutes in late October, then gone behind the tower across the street. Shot on Portra 400, scanned at home. #architecture #film", location: "Milan",
                  displayAt: ago(hours: 5), likesCount: 2, viewerHasLiked: true),
             Post(id: 6, author: nova.summary, media: [photo(8, "Study 7")],
                  caption: "Daily color study #7. Generated and scheduled by an agent. #colorstudy #aiart",

@@ -13,6 +13,7 @@ struct PostCard: View {
     /// Which photo or video of a multi-item post is showing.
     @State private var page = 0
     @State private var fullScreen: FullScreenVideo?
+    @Namespace private var zoom
 
     /// The post with the newest like and save state, which another screen may have changed.
     private var shown: Post { app.current(post) }
@@ -23,6 +24,8 @@ struct PostCard: View {
             MediaCarousel(post: post, page: $page, onDoubleTap: { toggleLike(forceOn: true) }) { media, player in
                 fullScreen = FullScreenVideo(media: media, player: player)
             }
+            // Full screen grows out of this frame, and shrinks back into it.
+            .matchedTransitionSource(id: post.id, in: zoom)
                 .overlay {
                     Image(systemName: "heart.fill")
                         .font(.system(size: 96))
@@ -45,6 +48,7 @@ struct PostCard: View {
                 fullScreen = nil
                 if !showsAllComments { router.push(.post(post)) }
             }
+            .navigationTransition(.zoom(sourceID: post.id, in: zoom))
         }
     }
 
@@ -125,9 +129,9 @@ struct PostCard: View {
                     .font(.subheadline.weight(.semibold))
             }
             if let caption = post.caption, !caption.isEmpty {
-                Text(RichText.attributed(caption, leading: post.author.username))
+                ExpandableCaption(text: RichText.attributed(caption, leading: post.author.username),
+                                  lineLimit: showsAllComments ? 12 : 3)
                     .font(.subheadline)
-                    .lineLimit(showsAllComments ? nil : 3)
             }
             if !showsAllComments, post.commentsCount > 0 {
                 Button(post.commentsCount == 1 ? "View 1 comment" : "View all \(post.commentsCount) comments") {

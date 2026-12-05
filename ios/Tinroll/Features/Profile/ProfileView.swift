@@ -300,7 +300,7 @@ struct PostGrid: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Post from \(post.displayAt.formatted(date: .long, time: .omitted))")
+                .accessibilityLabel("\(post.cover?.isVideo == true ? "Video" : "Post") from \(post.displayAt.formatted(date: .long, time: .omitted))")
                 .accessibilityIdentifier("grid-post-\(post.id)")
                 .onAppear { if isLast(post) { onReachEnd() } }
             }

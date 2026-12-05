@@ -12,8 +12,9 @@ struct FullScreenVideo: Identifiable {
 }
 
 /// A post's video on its own, full screen, with sound: fitted to the screen on black, the
-/// caption and like and comment buttons over it. Swipe down or tap the close button to go back;
-/// in the feed the video carries on, muted again.
+/// caption and like and comment buttons over it. It zooms out of the post's frame; swipe down
+/// (the zoom transition's own gesture) or tap the close button to go back, and in the feed the
+/// video carries on, muted again.
 struct FullScreenVideoView: View {
     var post: Post
     var video: FullScreenVideo
@@ -22,7 +23,6 @@ struct FullScreenVideoView: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @State private var drag: CGFloat = 0
     @State private var feedWasMuted = true
     @State private var muted = false
 
@@ -31,7 +31,6 @@ struct FullScreenVideoView: View {
     var body: some View {
         ZStack {
             Color.black
-                .opacity(1 - min(drag / 500, 0.7))
                 .ignoresSafeArea()
             Group {
                 if let player = video.player {
@@ -41,8 +40,6 @@ struct FullScreenVideoView: View {
                 }
             }
             .ignoresSafeArea()
-            .offset(y: drag)
-            .scaleEffect(1 - min(drag / 3000, 0.1))
             .accessibilityLabel(video.media.altText ?? "Video by \(post.author.username)")
 
             // A shade behind the caption and buttons, down to the screen's edge.
@@ -51,10 +48,8 @@ struct FullScreenVideoView: View {
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
-                .opacity(drag > 0 ? 0 : 1)
 
             details
-                .opacity(drag > 0 ? 0 : 1)
         }
         .overlay(alignment: .topTrailing) {
             HStack(spacing: Space.m) {
@@ -68,19 +63,7 @@ struct FullScreenVideoView: View {
                     .accessibilityIdentifier("close-video")
             }
             .padding(Space.l)
-            .opacity(drag > 0 ? 0 : 1)
         }
-        .gesture(
-            DragGesture(minimumDistance: 12)
-                .onChanged { drag = max(0, $0.translation.height) }
-                .onEnded { value in
-                    if value.translation.height > 120 || value.predictedEndTranslation.height > 400 {
-                        dismiss()
-                    } else {
-                        withAnimation(.snappy) { drag = 0 }
-                    }
-                }
-        )
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
         .accessibilityElement(children: .contain)
@@ -106,9 +89,8 @@ struct FullScreenVideoView: View {
                         UsernameLabel(user: post.author)
                     }
                     if let caption = post.caption, !caption.isEmpty {
-                        Text(RichText.attributed(caption, linkColor: .white))
+                        ExpandableCaption(text: RichText.attributed(caption, linkColor: .white), lineLimit: 3, moreColor: .white.opacity(0.8))
                             .font(.subheadline)
-                            .lineLimit(3)
                             .tint(.white)
                     }
                     DateStampView(date: post.displayAt, height: 13, style: post.isScheduled ? .outlined : .lit)

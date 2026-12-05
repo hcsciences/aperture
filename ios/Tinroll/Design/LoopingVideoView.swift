@@ -22,6 +22,10 @@ struct LoopingVideoView: View {
     @State private var looper: AVPlayerLooper?
     @State private var muted: Bool
     @State private var demoPhase = false
+    /// The newest `isActive`. The player loads asynchronously; checking the property after
+    /// loading read a stale copy, so a video that came on screen meanwhile never started.
+    @State private var wantsPlay = false
+    @State private var playing = false
 
     init(media: MediaItem, loops: Bool = true, isActive: Bool = true, startsMuted: Bool = true,
          fills: Bool = true, handle: VideoHandle? = nil, soundOn: Bool? = nil) {
@@ -74,16 +78,21 @@ struct LoopingVideoView: View {
             muted = !on
             player?.isMuted = !on
         }
-        .onChange(of: isActive) { _, active in
-            if active {
-                player?.play()
+        .onChange(of: isActive, initial: true) { _, active in
+            wantsPlay = active
+            if active, let player {
+                player.play()
+                playing = true
                 handle?.player = player
-            } else {
+            } else if !active {
                 player?.pause()
+                playing = false
             }
         }
+        .accessibilityValue(playing ? "playing" : "paused")
         .onDisappear {
             player?.pause()
+            playing = false
         }
     }
 
@@ -91,6 +100,13 @@ struct LoopingVideoView: View {
         guard DemoImage.parse(media.url) == nil, let service = app.service else { return }
         do {
             let url = try await service.playableURL(for: media)
+            #if DEBUG
+            // Tests slow the link down to a phone-on-cellular pace, which is when a video
+            // used to come on screen while its player was still loading.
+            if let ms = ProcessInfo.processInfo.environment["APERTURE_TEST_VIDEO_DELAY_MS"].flatMap(Int.init) {
+                try await Task.sleep(for: .milliseconds(ms))
+            }
+            #endif
             let item = AVPlayerItem(url: url)
             let queue = AVQueuePlayer()
             queue.isMuted = muted
@@ -101,8 +117,9 @@ struct LoopingVideoView: View {
                 queue.insert(item, after: nil)
             }
             withAnimation(.easeOut(duration: 0.2)) { player = queue }
-            if isActive {
+            if wantsPlay {
                 queue.play()
+                playing = true
                 handle?.player = queue
             }
         } catch {

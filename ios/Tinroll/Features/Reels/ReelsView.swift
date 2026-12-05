@@ -93,7 +93,9 @@ private struct ReelPage: View {
                         UsernameLabel(user: post.author)
                     }
                     if let caption = post.caption, !caption.isEmpty {
-                        Text(RichText.attributed(caption, linkColor: .white)).font(.subheadline).lineLimit(2).tint(.white)
+                        ExpandableCaption(text: RichText.attributed(caption, linkColor: .white), lineLimit: 2, moreColor: .white.opacity(0.8))
+                            .font(.subheadline)
+                            .tint(.white)
                     }
                     if let audio = post.audioName {
                         Label(audio, systemImage: "music.note").font(.caption).lineLimit(1)

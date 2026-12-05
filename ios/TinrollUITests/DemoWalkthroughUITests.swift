@@ -51,6 +51,14 @@ final class DemoWalkthroughUITests: XCTestCase {
         app.buttons[flipped].firstMatch.tap()
         XCTAssertTrue(app.buttons[before].firstMatch.waitForExistence(timeout: 3), "and flips back")
 
+        // A long caption opens with "more", and folds with "less".
+        let more = app.buttons["Show the whole caption"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 3), "a long caption offers more")
+        more.tap()
+        XCTAssertTrue(app.buttons["Show less of the caption"].firstMatch.waitForExistence(timeout: 3))
+        capture("01b-caption")
+        app.buttons["Show less of the caption"].firstMatch.tap()
+
         // A post's comments.
         app.buttons["Comments"].firstMatch.tap()
         XCTAssertTrue(element("post-detail").waitForExistence(timeout: 5))

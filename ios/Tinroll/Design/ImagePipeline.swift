@@ -9,7 +9,8 @@ import UIKit
 actor ImagePipeline {
     static let shared = ImagePipeline()
 
-    private let memory = NSCache<NSString, UIImage>()
+    // NSCache is thread-safe, so `cached(_:maxPixelSize:)` can read it without waiting for the actor.
+    nonisolated(unsafe) private let memory = NSCache<NSString, UIImage>()
     private var inFlight: [String: Task<UIImage, Error>] = [:]
     private let session: URLSession
 
@@ -23,8 +24,18 @@ actor ImagePipeline {
         session = URLSession(configuration: config)
     }
 
+    /// A picture already decoded at this size, at once: a view showing it again (after a sheet,
+    /// a tab switch, a scroll back) draws it in its first frame instead of flashing a placeholder.
+    nonisolated func cached(_ url: URL, maxPixelSize: CGFloat) -> UIImage? {
+        memory.object(forKey: Self.key(url, maxPixelSize))
+    }
+
+    private nonisolated static func key(_ url: URL, _ maxPixelSize: CGFloat) -> NSString {
+        "\(url.absoluteString)#\(Int(maxPixelSize))" as NSString
+    }
+
     func image(for url: URL, maxPixelSize: CGFloat, service: any ApertureService) async throws -> UIImage {
-        let key = "\(url.absoluteString)#\(Int(maxPixelSize))" as NSString
+        let key = Self.key(url, maxPixelSize)
         if let cached = memory.object(forKey: key) { return cached }
         if let task = inFlight[key as String] { return try await task.value }
 
@@ -77,8 +88,18 @@ struct RemoteImage: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.displayScale) private var displayScale
-    @State private var image: UIImage?
+    /// The last picture loaded, and for which address (the view can be reused for another).
+    @State private var loaded: (url: URL, image: UIImage)?
     @State private var failed = false
+
+    private var pixelSize: CGFloat { maxSize * displayScale }
+
+    /// What to draw now: from memory if it's there, else what this view loaded for this address.
+    private var image: UIImage? {
+        guard let url else { return nil }
+        if let loaded, loaded.url == url { return loaded.image }
+        return ImagePipeline.shared.cached(url, maxPixelSize: pixelSize)
+    }
 
     var body: some View {
         if let url, let demo = DemoImage.parse(url) {
@@ -104,9 +125,11 @@ struct RemoteImage: View {
 
     private func load() async {
         guard let url, let service = app.service else { return }
+        if image != nil { return }
+        failed = false
         do {
-            let loaded = try await ImagePipeline.shared.image(for: url, maxPixelSize: maxSize * displayScale, service: service)
-            withAnimation(.easeOut(duration: 0.2)) { image = loaded }
+            let fetched = try await ImagePipeline.shared.image(for: url, maxPixelSize: pixelSize, service: service)
+            withAnimation(.easeOut(duration: 0.2)) { loaded = (url, fetched) }
         } catch is CancellationError {
         } catch {
             failed = true
