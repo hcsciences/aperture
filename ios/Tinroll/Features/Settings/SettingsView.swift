@@ -65,7 +65,7 @@ struct SettingsView: View {
         .accessibilityIdentifier("settings")
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Sign out of Aperture on this phone?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+        .confirmationDialog("Sign out of Tinroll on this phone?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 Task { await app.signOut() }
             }

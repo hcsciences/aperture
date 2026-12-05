@@ -86,7 +86,7 @@ Aperture is meant for a family or a small group, so it is private by default.
 
 ## iPhone app
 
-`ios/` holds a native SwiftUI app for iPhone (iOS 26+). It connects to any Aperture server:
+`ios/` holds **Tinroll**, a native SwiftUI app for iPhone (iOS 26+). It connects to any Aperture server:
 type its address, then sign in on the server's own sign-in page in a private browser sheet.
 Password, two-step sign-in and passkeys all work there, and the app never sees them. The
 server gives the phone its own tokens: a one-hour access token and a 90-day refresh token
@@ -101,7 +101,7 @@ sample accounts.
 ```bash
 brew install xcodegen
 bash ios/Scripts/test.sh     # package tests, then the app's tests on a simulator
-open ios/Aperture.xcodeproj
+open ios/Tinroll.xcodeproj
 ```
 
 See `ios/CLAUDE.md` for the layout. Push notifications aren't built yet.

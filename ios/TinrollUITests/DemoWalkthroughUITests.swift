@@ -1,4 +1,4 @@
-// ApertureUITests/DemoWalkthroughUITests.swift
+// TinrollUITests/DemoWalkthroughUITests.swift
 import XCTest
 
 /// Walks the demo through every screen the way a person would: the feed, a story, a post and
@@ -18,7 +18,7 @@ final class DemoWalkthroughUITests: XCTestCase {
     }
 
     /// A simulator signed into an Apple Account sometimes asks for its password over the app.
-    /// That prompt belongs to the OS, not Aperture; decline it so the walkthrough can tap.
+    /// That prompt belongs to the OS, not Tinroll; decline it so the walkthrough can tap.
     private func dismissSystemPrompt() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let notNow = springboard.alerts.buttons["Not Now"]

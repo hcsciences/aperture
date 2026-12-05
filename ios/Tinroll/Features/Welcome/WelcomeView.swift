@@ -55,7 +55,7 @@ struct WelcomeView: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            Label("aperture", systemImage: "camera.aperture")
+            Label("tinroll", systemImage: "film")
                 .font(.title3.weight(.bold))
                 .foregroundStyle(Palette.ink)
             DateStampView(date: .now, height: 52)
@@ -95,7 +95,7 @@ struct WelcomeView: View {
             .controlSize(.large)
             .disabled(working || address.trimmingCharacters(in: .whitespaces).isEmpty)
             .accessibilityIdentifier("connect")
-            Text("The address you open Aperture at in a browser. Ask whoever runs your server if you're not sure.")
+            Text("Tinroll works with Aperture servers. Use the address you open yours at in a browser; ask whoever runs it if you're not sure.")
                 .font(.footnote)
                 .foregroundStyle(Palette.muted)
         }

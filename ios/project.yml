@@ -1,5 +1,6 @@
-# project.yml — the source of truth for Aperture.xcodeproj. Regenerate with `xcodegen generate`.
-name: Aperture
+# project.yml — the source of truth for Tinroll.xcodeproj. Regenerate with `xcodegen generate`.
+# Tinroll is the iPhone app; Aperture is the server it talks to (ApertureKit is its client).
+name: Tinroll
 
 options:
   deploymentTarget:
@@ -24,14 +25,14 @@ packages:
     path: Packages/ApertureKit
 
 targets:
-  Aperture:
+  Tinroll:
     type: application
     platform: iOS
     sources:
-      - path: Aperture
+      - path: Tinroll
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.hcsciences.aperture
+        PRODUCT_BUNDLE_IDENTIFIER: com.hcsciences.tinroll
         # iPhone only. Adding iPad later is fine; dropping it after shipping is not (App Store
         # error 90101).
         TARGETED_DEVICE_FAMILY: "1"
@@ -39,9 +40,9 @@ targets:
     # An explicit Info.plist: the generated-plist route never emits the top-level
     # CFBundleIconName that App Store validation reads.
     info:
-      path: Aperture/Info.plist
+      path: Tinroll/Info.plist
       properties:
-        CFBundleDisplayName: Aperture
+        CFBundleDisplayName: Tinroll
         CFBundleIconName: AppIcon
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -59,32 +60,32 @@ targets:
       - package: ApertureKit
         product: ApertureKit
 
-  ApertureUITests:
+  TinrollUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - path: ApertureUITests
+      - path: TinrollUITests
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.hcsciences.aperture.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.hcsciences.tinroll.uitests
         TARGETED_DEVICE_FAMILY: "1"
         # XcodeGen doesn't default this; without it there's no Info.plist and signing fails.
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
-      - target: Aperture
+      - target: Tinroll
 
 schemes:
-  Aperture:
+  Tinroll:
     shared: true
     build:
       targets:
-        Aperture: all
-        ApertureUITests: [test]
+        Tinroll: all
+        TinrollUITests: [test]
     run:
       config: Debug
     test:
       targets:
-        - ApertureUITests
+        - TinrollUITests
         - package: ApertureKit/ApertureKitTests
       # Empty unless xcodebuild is given APERTURE_SCREENSHOTS_DIR=<dir> as a build setting.
       environmentVariables:

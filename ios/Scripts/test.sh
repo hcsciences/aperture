@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scripts/test.sh
-# The one verification command for the iPhone app: package tests, project generation, then a
+# The one verification command for the iPhone app (Tinroll): package tests, project generation, then a
 # simulator build and the scheme's tests. Run from anywhere:
 #
 #     bash ios/Scripts/test.sh
@@ -46,13 +46,13 @@ for wanted in (lambda d: d["name"] == "iPhone 17 Pro", lambda d: d["name"].start
   fi
   APERTURE_DESTINATION="platform=iOS Simulator,id=$UDID"
   # A stale install keeps old resources around; start clean.
-  xcrun simctl uninstall "$UDID" com.hcsciences.aperture 2>/dev/null || true
+  xcrun simctl uninstall "$UDID" com.hcsciences.tinroll 2>/dev/null || true
 fi
 
 # Cleared immediately before the run: xcodebuild refuses to overwrite a result bundle.
 rm -rf "$RESULT_BUNDLE"
 
-xcodebuild -project Aperture.xcodeproj -scheme Aperture \
+xcodebuild -project Tinroll.xcodeproj -scheme Tinroll \
   -destination "$APERTURE_DESTINATION" \
   -derivedDataPath "$DERIVED_DATA" \
   -resultBundlePath "$RESULT_BUNDLE" \

@@ -53,8 +53,8 @@ struct HomeView: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 HStack(spacing: 6) {
-                    Image(systemName: "camera.aperture").font(.headline)
-                    Text("aperture").font(.title3.weight(.bold))
+                    Image(systemName: "film").font(.headline)
+                    Text("tinroll").font(.title3.weight(.bold))
                     if app.isDemo {
                         Text("Demo")
                             .font(.caption2.weight(.bold))

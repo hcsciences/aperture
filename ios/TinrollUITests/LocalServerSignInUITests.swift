@@ -1,4 +1,4 @@
-// ApertureUITests/LocalServerSignInUITests.swift
+// TinrollUITests/LocalServerSignInUITests.swift
 import XCTest
 
 /// The real sign-in, end to end, against a development server: the address, the server card,
@@ -8,7 +8,7 @@ import XCTest
 ///
 ///     APERTURE_TEST_SERVER=localhost:4000 APERTURE_TEST_LOGIN=maya \
 ///     APERTURE_TEST_PASSWORD=<the seed password> xcodebuild ... test \
-///       -only-testing:ApertureUITests/LocalServerSignInUITests
+///       -only-testing:TinrollUITests/LocalServerSignInUITests
 ///
 /// (passed to xcodebuild as build settings; the scheme forwards them to the test.)
 final class LocalServerSignInUITests: XCTestCase {

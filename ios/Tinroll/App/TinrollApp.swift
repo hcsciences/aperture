@@ -2,7 +2,7 @@ import ApertureKit
 import SwiftUI
 
 @main
-struct ApertureApp: App {
+struct TinrollApp: App {
     @State private var app = AppModel()
 
     var body: some Scene {
@@ -15,7 +15,6 @@ struct ApertureApp: App {
 }
 
 enum AppInfo {
-    static let displayName = "Aperture"
     static var version: String {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? "?"
