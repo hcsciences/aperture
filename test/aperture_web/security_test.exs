@@ -408,6 +408,26 @@ defmodule ApertureWeb.SecurityTest do
 
       assert proxied.remote_ip == {1, 2, 3, 4}
     end
+
+    test "with CLIENT_IP_HEADER, that header gives the address and X-Forwarded-For is ignored" do
+      Application.put_env(:aperture, :client_ip_header, "fly-client-ip")
+      on_exit(fn -> Application.delete_env(:aperture, :client_ip_header) end)
+
+      conn =
+        %{build_conn() | remote_ip: {172, 16, 0, 2}}
+        |> put_req_header("fly-client-ip", "198.51.100.7")
+        |> put_req_header("x-forwarded-for", "1.2.3.4")
+        |> ApertureWeb.Plugs.RemoteIp.call([])
+
+      assert conn.remote_ip == {198, 51, 100, 7}
+
+      garbage =
+        %{build_conn() | remote_ip: {172, 16, 0, 2}}
+        |> put_req_header("fly-client-ip", "not an address")
+        |> ApertureWeb.Plugs.RemoteIp.call([])
+
+      assert garbage.remote_ip == {172, 16, 0, 2}
+    end
   end
 
   describe "agents" do

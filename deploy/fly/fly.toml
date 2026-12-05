@@ -1,0 +1,34 @@
+# The public demo server: https://tinroll-demo.fly.dev
+# Deploy from the repository root:
+#   fly deploy . --config deploy/fly/fly.toml --dockerfile deploy/fly/Dockerfile --ha=false
+# Secrets (fly secrets set): SECRET_KEY_BASE, SEED_PASSWORD (every demo account's
+# password, kept in ~/.config/tinroll/demo-login; it goes in App Review's notes).
+app = "tinroll-demo"
+primary_region = "sjc"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PHX_SERVER = "true"
+  PHX_HOST = "tinroll-demo.fly.dev"
+  PORT = "8080"
+  BIND_IP = "0.0.0.0"
+  DATABASE_PATH = "/data/aperture.db"
+  # Fly's proxy is the only way in, and it sets this to the visitor's address.
+  CLIENT_IP_HEADER = "fly-client-ip"
+
+[mounts]
+  source = "tinroll_demo_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

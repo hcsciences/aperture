@@ -36,3 +36,16 @@ The marketing version comes from `VERSION` (a tag like `v1.0.1`) or else `projec
 Decode `data.attributes.profileContent` (base64) into
 `~/Library/MobileDevice/Provisioning Profiles/<uuid>.mobileprovision`. Delete the old profile
 first or give the new one another name: `Scripts/archive.sh` signs by profile *name*.
+
+## The demo server for App Review
+
+App Review can't reach a server on your tailnet, so `https://tinroll-demo.fly.dev` runs Aperture
+with the seed data (`deploy/fly/`, Fly.io app `tinroll-demo` in the personal organization,
+region `sjc`, volume `tinroll_demo_data`). Created 2026-12-05.
+
+- Sign-ups are closed and no account is an admin. Every seed account's password is the
+  `SEED_PASSWORD` secret; the sign-in for App Review's notes is in `~/.config/tinroll/demo-login`.
+- The machine stops when idle and starts on the next visit. At the first start more than 24 hours
+  after the last seeding, it deletes everything and seeds again (`deploy/fly/start.sh`).
+- Deploy from the repository root:
+  `fly deploy . --config deploy/fly/fly.toml --dockerfile deploy/fly/Dockerfile --ha=false`

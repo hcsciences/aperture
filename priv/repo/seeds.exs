@@ -1,5 +1,9 @@
 # Demo data for local development: `mix run priv/repo/seeds.exs`
 #
+# The public demo server (deploy/fly) runs it too, through
+# `Aperture.Release.seed_demo/0`, with SEED_PASSWORD set: every account gets
+# that password instead of the published one, and none is an admin.
+#
 # Creates a handful of accounts (including an AI agent account) with
 # backdated and scheduled posts, a reel, stories, a highlight, comments,
 # likes, follows and a direct message thread. Images are generated locally,
@@ -9,7 +13,9 @@
 alias Aperture.{Accounts, Messaging, Media, Posts, Repo, Social, Stories}
 
 if Accounts.get_user_by_username("maya") do
-  IO.puts("Demo data already present. Log in as maya / aperture-demo-1")
+  IO.puts(
+    "Demo data already present. Log in as maya (password: aperture-demo-1, or SEED_PASSWORD)"
+  )
 else
   tmp = Path.join(System.tmp_dir!(), "aperture-seeds-#{System.unique_integer([:positive])}")
   File.mkdir_p!(tmp)
@@ -87,7 +93,12 @@ else
     asset
   end
 
-  password = "aperture-demo-1"
+  # A public server sets its own password and has no admin account.
+  {password, admin} =
+    case System.get_env("SEED_PASSWORD") do
+      nil -> {"aperture-demo-1", "maya"}
+      secret -> {secret, nil}
+    end
 
   people = [
     %{
@@ -142,7 +153,7 @@ else
             "password" => password,
             "account_type" => p.account_type
           },
-          role: if(p.username == "maya", do: "admin", else: "member")
+          role: if(p.username == admin, do: "admin", else: "member")
         )
 
       {:ok, u} =
@@ -365,6 +376,6 @@ else
 
   IO.puts("""
   Seeded #{map_size(users)} accounts. Log in with any of: #{Enum.join(Map.keys(users), ", ")}
-  Password: #{password}
+  Password: #{if admin, do: password, else: "the one in SEED_PASSWORD"}
   """)
 end

@@ -18,6 +18,20 @@ defmodule Aperture.Release do
     {:ok, _, _} = Ecto.Migrator.with_repo(repo, &Ecto.Migrator.run(&1, :down, to: version))
   end
 
+  @doc """
+  Fills an empty database with the demo accounts and posts
+  (`priv/repo/seeds.exs`) and closes sign-ups. The public demo server runs it
+  after each reset; see `deploy/fly`. Run it with `PHX_SERVER` unset, so the
+  app starts without serving.
+  """
+  def seed_demo do
+    load_app()
+    {:ok, _} = Application.ensure_all_started(@app)
+    Code.eval_file(Application.app_dir(@app, "priv/repo/seeds.exs"))
+    {:ok, _} = Aperture.Server.update_settings(%{"signup_mode" => "closed"})
+    :ok
+  end
+
   defp repos do
     Application.fetch_env!(@app, :ecto_repos)
   end

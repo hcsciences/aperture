@@ -7,6 +7,11 @@ defmodule ApertureWeb.Plugs.RemoteIp do
   with `TRUSTED_PROXIES`) may set the address with `X-Forwarded-For`, and the
   right-most untrusted address in that header is used. Anyone connecting
   directly can't spoof it.
+
+  Hosts that put every request through their own proxy and give the client
+  address in a header of their own (Fly.io's `Fly-Client-IP`) set
+  `CLIENT_IP_HEADER` to that header's name; it's then read as is. Only set it
+  where the app can't be reached except through that proxy.
   """
   @behaviour Plug
 
@@ -15,6 +20,22 @@ defmodule ApertureWeb.Plugs.RemoteIp do
 
   @impl true
   def call(conn, _opts) do
+    case Application.get_env(:aperture, :client_ip_header) do
+      nil -> from_forwarded_for(conn)
+      header -> from_header(conn, header)
+    end
+  end
+
+  defp from_header(conn, header) do
+    with [value | _] <- Plug.Conn.get_req_header(conn, header),
+         {:ok, ip} <- value |> String.trim() |> String.to_charlist() |> :inet.parse_address() do
+      %{conn | remote_ip: ip}
+    else
+      _ -> conn
+    end
+  end
+
+  defp from_forwarded_for(conn) do
     if trusted?(conn.remote_ip) do
       case forwarded_client(conn) do
         nil -> conn

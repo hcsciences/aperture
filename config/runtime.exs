@@ -102,6 +102,12 @@ if config_env() == :prod do
 
   config :aperture, :trusted_proxies, trusted_proxies
 
+  # A header the host's own proxy sets to the client address, such as Fly.io's
+  # fly-client-ip. Only where every request comes through that proxy.
+  if header = System.get_env("CLIENT_IP_HEADER") do
+    config :aperture, :client_ip_header, String.downcase(header)
+  end
+
   # Where uploaded photos and videos live. Back this directory up with the database.
   config :aperture,
          :media_root,
