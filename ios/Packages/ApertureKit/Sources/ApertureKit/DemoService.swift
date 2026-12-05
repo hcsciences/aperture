@@ -218,6 +218,16 @@ public actor DemoService: ApertureService {
         conversations.sorted { ($0.lastMessageAt ?? .distantPast) > ($1.lastMessageAt ?? .distantPast) }
     }
 
+    public func conversation(with username: String) async throws -> Conversation {
+        if let existing = conversations.first(where: { !$0.isGroup && $0.participants.contains { $0.username == username } }) {
+            return existing
+        }
+        guard let other = users[username] else { throw APIError.server(status: 404, code: "not_found", message: nil) }
+        let conversation = Conversation(id: newID(), title: username, participants: [me.summary, other.summary])
+        conversations.append(conversation)
+        return conversation
+    }
+
     public func messages(conversationID: Int) async throws -> MessagesPage {
         if let i = conversations.firstIndex(where: { $0.id == conversationID }) { conversations[i].unread = false }
         return MessagesPage(data: messages[conversationID] ?? [], conversation: conversations.first { $0.id == conversationID })

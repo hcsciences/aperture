@@ -38,6 +38,8 @@ public protocol ApertureService: Sendable {
     func markNotificationsRead() async throws
 
     func conversations() async throws -> [Conversation]
+    /// Your one-to-one conversation with `username`, made if there isn't one yet.
+    func conversation(with username: String) async throws -> Conversation
     func messages(conversationID: Int) async throws -> MessagesPage
     func sendMessage(_ body: String, conversationID: Int) async throws -> Message
 
@@ -228,6 +230,10 @@ public struct LiveService: ApertureService {
 
     public func conversations() async throws -> [Conversation] {
         try await client.send(APIRequest(.get, "/conversations"), as: DataList<Conversation>.self).data
+    }
+
+    public func conversation(with username: String) async throws -> Conversation {
+        try await client.send(.json(.post, "/conversations", ["usernames": [username]]))
     }
 
     public func messages(conversationID: Int) async throws -> MessagesPage {

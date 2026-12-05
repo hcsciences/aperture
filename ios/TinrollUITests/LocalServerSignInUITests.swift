@@ -91,6 +91,16 @@ final class LocalServerSignInUITests: XCTestCase {
         let listed = person.waitForExistence(timeout: 10)
         capture(app, "sign-in-6-followers")
         XCTAssertTrue(listed, "followers load from the server")
+
+        // Message someone: the server finds or makes the conversation.
+        person.tap()
+        let message = app.buttons["message"].firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 10))
+        message.tap()
+        let thread = app.descendants(matching: .any)["thread"].firstMatch
+        let opened = thread.waitForExistence(timeout: 10)
+        capture(app, "sign-in-7-message")
+        XCTAssertTrue(opened, "Message opens the conversation")
     }
 
     /// Web fields in the browser sheet sometimes need a second tap before they take the keyboard

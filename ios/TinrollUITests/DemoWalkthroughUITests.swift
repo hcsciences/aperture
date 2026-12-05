@@ -118,6 +118,19 @@ final class DemoWalkthroughUITests: XCTestCase {
         XCTAssertTrue(element("people-followers").waitForExistence(timeout: 5), "followers open")
         XCTAssertTrue(element("person-theo.lens").waitForExistence(timeout: 5))
         capture("10b-followers")
+
+        // Someone you follow: "Following", with Message beside it.
+        element("person-theo.lens").tap()
+        let follow = app.buttons["follow"].firstMatch
+        XCTAssertTrue(follow.waitForExistence(timeout: 5))
+        XCTAssertEqual(follow.label, "Following")
+        capture("10c-someone-you-follow")
+        app.buttons["message"].firstMatch.tap()
+        XCTAssertTrue(element("thread").waitForExistence(timeout: 5), "Message opens the conversation")
+        goBack()
+        XCTAssertTrue(follow.waitForExistence(timeout: 5))
+        goBack()
+        XCTAssertTrue(element("people-followers").waitForExistence(timeout: 5))
         goBack()
         element("stat-following").tap()
         XCTAssertTrue(element("people-following").waitForExistence(timeout: 5), "following opens")

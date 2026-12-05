@@ -13,6 +13,7 @@ struct ProfileView: View {
     @State private var error: String?
     @State private var storyStart: StoryStart?
     @State private var followBusy = false
+    @State private var messageBusy = false
 
     private var resolvedUsername: String? { username ?? app.me?.username }
     private var isMe: Bool { resolvedUsername != nil && resolvedUsername == app.me?.username }
@@ -79,16 +80,20 @@ struct ProfileView: View {
     private func header(_ profile: UserProfile, showPosts: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.xl) {
-                Button {
-                    if profile.hasActiveStory == true {
+                // A button only when there's a story to open: a disabled button draws its photo
+                // faded.
+                if profile.hasActiveStory == true {
+                    Button {
                         storyStart = StoryStart(source: .users([profile.username]), index: 0)
+                    } label: {
+                        Avatar(url: profile.avatarURL, size: 84, ring: .unseen)
                     }
-                } label: {
-                    Avatar(url: profile.avatarURL, size: 84, ring: profile.hasActiveStory == true ? .unseen : .none)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("View story")
+                } else {
+                    Avatar(url: profile.avatarURL, size: 84)
+                        .accessibilityLabel("Profile photo")
                 }
-                .buttonStyle(.plain)
-                .disabled(profile.hasActiveStory != true)
-                .accessibilityLabel(profile.hasActiveStory == true ? "View story" : "Profile photo")
 
                 // Each number opens what it counts. A private account you don't follow
                 // doesn't show them.
@@ -141,7 +146,8 @@ struct ProfileView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .disabled(!enabled)
+        // Not `.disabled`, which would fade the numbers.
+        .allowsHitTesting(enabled)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
     }
@@ -150,9 +156,8 @@ struct ProfileView: View {
     private func actions(_ profile: UserProfile) -> some View {
         if isMe {
             HStack(spacing: Space.s) {
-                Button { router.push(.editProfile) } label: {
-                    Text("Edit profile").frame(maxWidth: .infinity)
-                }
+                Button("Edit profile") { router.push(.editProfile) }
+                    .buttonStyle(ProfileButtonStyle())
                 if let scheduled = app.me?.scheduledPostsCount, scheduled > 0 {
                     Label("\(scheduled) scheduled", systemImage: "clock")
                         .font(.subheadline.weight(.semibold))
@@ -161,27 +166,29 @@ struct ProfileView: View {
                         .accessibilityLabel("\(scheduled) scheduled posts")
                 }
             }
-            .buttonStyle(.bordered)
-            .controlSize(.regular)
         } else {
             let status = profile.relationship?.followStatus ?? "none"
             HStack(spacing: Space.s) {
                 Button {
                     Task { await toggleFollow(profile, following: status == "none") }
                 } label: {
-                    Group {
-                        switch status {
-                        case "following": Text("Following")
-                        case "requested": Text("Requested")
-                        default: Text(profile.relationship?.followsYou == true ? "Follow back" : "Follow")
-                        }
+                    switch status {
+                    case "following": Text("Following")
+                    case "requested": Text("Requested")
+                    default: Text(profile.relationship?.followsYou == true ? "Follow back" : "Follow")
                     }
-                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(status == "none" ? AnyPrimitiveButtonStyle(.borderedProminent) : AnyPrimitiveButtonStyle(.bordered))
+                // Blue only while there's something to do; once you follow, it's as quiet as
+                // Message.
+                .buttonStyle(ProfileButtonStyle(prominent: status == "none"))
                 .disabled(followBusy)
                 .sensoryFeedback(.success, trigger: status)
                 .accessibilityIdentifier("follow")
+
+                Button("Message") { Task { await openConversation(profile) } }
+                    .buttonStyle(ProfileButtonStyle())
+                    .disabled(messageBusy)
+                    .accessibilityIdentifier("message")
             }
         }
     }
@@ -222,6 +229,17 @@ struct ProfileView: View {
             }
         } catch {
             self.error = app.handle(error)
+        }
+    }
+
+    private func openConversation(_ profile: UserProfile) async {
+        guard let service = app.service else { return }
+        messageBusy = true
+        defer { messageBusy = false }
+        do {
+            router.push(.conversation(try await service.conversation(with: profile.username)))
+        } catch {
+            app.handle(error)
         }
     }
 
@@ -290,15 +308,22 @@ struct PostGrid: View {
     }
 }
 
-/// Lets one button switch between prominent and plain bordered styles.
-struct AnyPrimitiveButtonStyle: PrimitiveButtonStyle {
-    private let make: (Configuration) -> AnyView
-
-    init<S: PrimitiveButtonStyle>(_ style: S) {
-        make = { AnyView(style.makeBody(configuration: $0)) }
-    }
+/// The buttons under a profile: equal width, rounded, gray, or blue when `prominent`. A busy
+/// (disabled) one dims its label, not the whole button.
+struct ProfileButtonStyle: ButtonStyle {
+    var prominent = false
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        make(configuration)
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .foregroundStyle(prominent ? Palette.actionInk : Palette.ink)
+            .opacity(isEnabled ? 1 : 0.5)
+            .background(prominent ? Palette.action : Palette.sunken, in: .rect(cornerRadius: 10))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+            .contentShape(.rect)
     }
 }

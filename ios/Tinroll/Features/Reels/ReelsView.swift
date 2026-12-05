@@ -6,12 +6,14 @@ struct ReelsView: View {
     @Environment(AppModel.self) private var app
     @State private var reels = PostListModel()
     @State private var visibleID: Int?
+    /// Sound stays on, or off, from one reel to the next.
+    @State private var soundOn = false
 
     var body: some View {
         ScrollView(.vertical) {
             LazyVStack(spacing: 0) {
                 ForEach($reels.posts) { $reel in
-                    ReelPage(post: $reel, isActive: visibleID == reel.id)
+                    ReelPage(post: $reel, isActive: visibleID == reel.id, soundOn: $soundOn)
                         .containerRelativeFrame([.horizontal, .vertical])
                         .id(reel.id)
                         .onAppear {
@@ -62,6 +64,7 @@ struct ReelsView: View {
 private struct ReelPage: View {
     @Binding var post: Post
     var isActive: Bool
+    @Binding var soundOn: Bool
 
     @Environment(AppModel.self) private var app
     @State private var showingComments = false
@@ -72,8 +75,11 @@ private struct ReelPage: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             if let media = post.cover {
-                LoopingVideoView(media: media, isActive: isActive)
+                LoopingVideoView(media: media, isActive: isActive, soundOn: soundOn)
                     .id(media.id)
+                    // A tap turns the sound on or off, as in other apps' reels.
+                    .contentShape(.rect)
+                    .onTapGesture { soundOn.toggle() }
             }
             LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
                 .allowsHitTesting(false)
@@ -98,6 +104,13 @@ private struct ReelPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(spacing: Space.xl) {
+                    if post.cover?.isVideo == true {
+                        actionButton(soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill", count: nil, tint: .white,
+                                     label: soundOn ? "Turn sound off" : "Turn sound on") {
+                            soundOn.toggle()
+                        }
+                        .accessibilityIdentifier("reel-sound")
+                    }
                     actionButton(shown.viewerHasLiked ? "heart.fill" : "heart", count: post.hideLikeCount ? nil : shown.likesCount, tint: shown.viewerHasLiked ? Palette.heart : .white, label: shown.viewerHasLiked ? "Unlike" : "Like") {
                         toggleLike()
                     }

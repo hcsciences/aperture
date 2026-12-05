@@ -13,6 +13,9 @@ struct LoopingVideoView: View {
     var fills = true
     /// Given the player while this video is the active one, so a full-screen view can take it.
     var handle: VideoHandle?
+    /// Sound on or off, kept by the screen (Reels, so it stays on from one reel to the next).
+    /// When set, the screen draws its own sound button and this one draws none.
+    var soundOn: Bool?
 
     @Environment(AppModel.self) private var app
     @State private var player: AVQueuePlayer?
@@ -21,13 +24,14 @@ struct LoopingVideoView: View {
     @State private var demoPhase = false
 
     init(media: MediaItem, loops: Bool = true, isActive: Bool = true, startsMuted: Bool = true,
-         fills: Bool = true, handle: VideoHandle? = nil) {
+         fills: Bool = true, handle: VideoHandle? = nil, soundOn: Bool? = nil) {
         self.media = media
         self.loops = loops
         self.isActive = isActive
         self.fills = fills
         self.handle = handle
-        _muted = State(initialValue: startsMuted)
+        self.soundOn = soundOn
+        _muted = State(initialValue: soundOn.map { !$0 } ?? startsMuted)
     }
 
     var body: some View {
@@ -49,7 +53,7 @@ struct LoopingVideoView: View {
         }
         .clipped()
         .overlay(alignment: .bottomLeading) {
-            if player != nil {
+            if player != nil, soundOn == nil {
                 Button {
                     muted.toggle()
                     player?.isMuted = muted
@@ -65,6 +69,11 @@ struct LoopingVideoView: View {
             }
         }
         .task(id: media.id) { await prepare() }
+        .onChange(of: soundOn) { _, on in
+            guard let on else { return }
+            muted = !on
+            player?.isMuted = !on
+        }
         .onChange(of: isActive) { _, active in
             if active {
                 player?.play()
