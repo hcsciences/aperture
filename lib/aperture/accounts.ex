@@ -6,7 +6,8 @@ defmodule Aperture.Accounts do
   import Ecto.Query, warn: false
   alias Aperture.Repo
 
-  alias Aperture.Accounts.{User, UserToken, UserNotifier, ApiToken, Scope}
+  alias Aperture.Accounts.{User, UserToken, UserNotifier, ApiToken, Scope, Invite, Passkey}
+  alias Aperture.{Audit, Server}
 
   ## Database getters
 
@@ -58,6 +59,19 @@ defmodule Aperture.Accounts do
 
     if User.valid_password?(user, password), do: user
   end
+
+  @doc "Gets a user by username or email, without checking a password."
+  def get_user_by_login(login) when is_binary(login) do
+    login = login |> String.trim() |> String.trim_leading("@")
+
+    cond do
+      login == "" -> nil
+      String.contains?(login, "@") -> Repo.get_by(User, email: login)
+      true -> Repo.get_by(User, username: login)
+    end
+  end
+
+  def get_user_by_login(_), do: nil
 
   @doc "Gets a user by username (case-insensitive)."
   def get_user_by_username(username) when is_binary(username) do
@@ -141,12 +155,66 @@ defmodule Aperture.Accounts do
       {:error, %Ecto.Changeset{}}
 
   """
-  def register_user(attrs) do
+  def register_user(attrs, opts \\ []) do
     # There is no outbound mail on a private tailnet deployment, so accounts are
     # confirmed at registration; the password is the credential.
-    %User{confirmed_at: DateTime.utc_now(:second)}
+    %User{confirmed_at: DateTime.utc_now(:second), role: opts[:role] || "member"}
     |> User.registration_changeset(attrs)
     |> Repo.insert()
+  end
+
+  @doc """
+  Signs up a new account through the public sign-up page, enforcing the
+  server's rules:
+
+    * a server with no accounts needs the setup code, and that first account
+      becomes the admin;
+    * `"invite"` mode needs a usable invite link;
+    * `"closed"` mode refuses everyone;
+    * `"open"` mode lets anyone in.
+
+  Options: `:invite` (the invite link token) and `:setup_code`.
+  Returns `{:ok, user}`, `{:error, changeset}` or `{:error, reason}` where
+  reason is `:setup_code_required`, `:invite_required` or `:signup_closed`.
+  """
+  def sign_up(attrs, opts \\ []) do
+    Repo.transact(fn ->
+      with {:ok, role, invite} <- signup_gate(opts),
+           {:ok, user} <- register_user(attrs, role: role) do
+        if invite do
+          invite
+          |> Ecto.Changeset.change(used_at: DateTime.utc_now(:second), used_by_id: user.id)
+          |> Repo.update!()
+        end
+
+        Audit.security(user, "account_created",
+          metadata: %{via: if(invite, do: "invite", else: role)}
+        )
+
+        {:ok, user}
+      end
+    end)
+  end
+
+  defp signup_gate(opts) do
+    cond do
+      Server.needs_setup?() ->
+        if Server.valid_setup_code?(opts[:setup_code]),
+          do: {:ok, "admin", nil},
+          else: {:error, :setup_code_required}
+
+      Server.signup_mode() == "closed" ->
+        {:error, :signup_closed}
+
+      invite = opts[:invite] && get_usable_invite(opts[:invite]) ->
+        {:ok, "member", invite}
+
+      Server.signup_mode() == "open" ->
+        {:ok, "member", nil}
+
+      true ->
+        {:error, :invite_required}
+    end
   end
 
   def change_user_registration(user, attrs \\ %{}, opts \\ []) do
@@ -197,8 +265,10 @@ defmodule Aperture.Accounts do
   def change_api_token(attrs \\ %{}), do: ApiToken.changeset(%ApiToken{}, attrs)
 
   def list_api_tokens(%User{id: user_id}) do
+    now = DateTime.utc_now(:second)
+
     from(t in ApiToken,
-      where: t.user_id == ^user_id and is_nil(t.revoked_at),
+      where: t.user_id == ^user_id and is_nil(t.revoked_at) and t.expires_at > ^now,
       order_by: [desc: t.inserted_at]
     )
     |> Repo.all()
@@ -224,7 +294,7 @@ defmodule Aperture.Accounts do
       from t in ApiToken,
         join: u in assoc(t, :user),
         where: t.token_hash == ^ApiToken.hash(plaintext) and is_nil(t.revoked_at),
-        where: is_nil(t.expires_at) or t.expires_at > ^now,
+        where: not is_nil(t.expires_at) and t.expires_at > ^now,
         select: {t, u}
 
     case Repo.one(query) do
@@ -355,10 +425,48 @@ defmodule Aperture.Accounts do
   @doc """
   Generates a session token.
   """
-  def generate_user_session_token(user) do
-    {token, user_token} = UserToken.build_session_token(user)
+  def generate_user_session_token(user, info \\ []) do
+    {token, user_token} = UserToken.build_session_token(user, info)
     Repo.insert!(user_token)
     token
+  end
+
+  @doc "Records that a session was just used (at most once a minute)."
+  def touch_session(token, ip) when is_binary(token) do
+    hash = UserToken.hash(token)
+
+    # Pages load many images, each an authenticated request: only write once a
+    # minute per session.
+    if Aperture.RateLimit.hit({:touch_session, hash}, 1, :timer.minutes(1)) == :ok do
+      from(t in UserToken, where: t.token == ^hash and t.context == "session")
+      |> Repo.update_all(set: [last_seen_at: DateTime.utc_now(:second), ip: ip])
+    end
+
+    :ok
+  end
+
+  @doc "The user's signed-in browser sessions, most recently used first."
+  def list_user_sessions(%User{id: uid}) do
+    from(t in UserToken,
+      where: t.user_id == ^uid and t.context == "session",
+      where: t.inserted_at > ago(14, "day"),
+      order_by: [desc: t.last_seen_at, desc: t.inserted_at]
+    )
+    |> Repo.all()
+  end
+
+  @doc "Whether `session` is the one identified by the raw `token`."
+  def current_session?(%UserToken{token: stored}, token) when is_binary(token),
+    do: Plug.Crypto.secure_compare(stored, UserToken.hash(token))
+
+  def current_session?(_, _), do: false
+
+  @doc "Signs out one of the user's sessions. Returns the deleted token row."
+  def delete_user_session(%User{id: uid}, session_id) do
+    case Repo.get_by(UserToken, id: session_id, user_id: uid, context: "session") do
+      nil -> {:error, :not_found}
+      t -> Repo.delete(t)
+    end
   end
 
   @doc """
@@ -392,7 +500,7 @@ defmodule Aperture.Accounts do
   Deletes the signed token with the given context.
   """
   def delete_user_session_token(token) do
-    Repo.delete_all(from(UserToken, where: [token: ^token, context: "session"]))
+    Repo.delete_all(from(UserToken, where: [token: ^UserToken.hash(token), context: "session"]))
     :ok
   end
 
@@ -409,4 +517,217 @@ defmodule Aperture.Accounts do
       end
     end)
   end
+
+  ## Invites
+
+  @invite_lifetimes [1, 7, 30]
+
+  def invite_lifetimes, do: @invite_lifetimes
+
+  @doc "Creates an invite link. Returns `{:ok, invite}` with `invite.plaintext` set once."
+  def create_invite(user, attrs \\ %{}) do
+    case current_admin(user) do
+      %User{} = admin -> do_create_invite(admin, attrs)
+      nil -> {:error, :forbidden}
+    end
+  end
+
+  defp do_create_invite(admin, attrs) do
+    days =
+      case attrs["expires_in_days"] || attrs[:expires_in_days] || 7 do
+        d when is_binary(d) -> String.to_integer(d)
+        d -> d
+      end
+
+    days = if days in @invite_lifetimes, do: days, else: 7
+    token = :crypto.strong_rand_bytes(24) |> Base.url_encode64(padding: false)
+    note = (attrs["note"] || attrs[:note] || "") |> String.trim() |> String.slice(0, 80)
+
+    %Invite{
+      token_hash: Invite.hash(token),
+      created_by_id: admin.id,
+      note: if(note == "", do: nil, else: note),
+      expires_at: DateTime.utc_now(:second) |> DateTime.add(days, :day)
+    }
+    |> Repo.insert()
+    |> case do
+      {:ok, invite} ->
+        Audit.security(admin, "invite_created", target_type: "invite", target_id: invite.id)
+        {:ok, %{invite | plaintext: token}}
+
+      error ->
+        error
+    end
+  end
+
+  @doc "Invites that are still open, newest first."
+  def list_open_invites do
+    now = DateTime.utc_now(:second)
+
+    from(i in Invite,
+      where: is_nil(i.used_at) and is_nil(i.revoked_at) and i.expires_at > ^now,
+      order_by: [desc: i.inserted_at],
+      preload: [:created_by]
+    )
+    |> Repo.all()
+  end
+
+  def revoke_invite(user, id) do
+    case current_admin(user) do
+      %User{} = admin -> do_revoke_invite(admin, id)
+      nil -> {:error, :forbidden}
+    end
+  end
+
+  defp do_revoke_invite(admin, id) do
+    case Repo.get(Invite, id) do
+      nil ->
+        {:error, :not_found}
+
+      invite ->
+        Audit.security(admin, "invite_revoked", target_type: "invite", target_id: invite.id)
+        invite |> Ecto.Changeset.change(revoked_at: DateTime.utc_now(:second)) |> Repo.update()
+    end
+  end
+
+  @doc "The invite for a link token, if it can still be used."
+  def get_usable_invite(token) when is_binary(token) and token != "" do
+    case Repo.get_by(Invite, token_hash: Invite.hash(token)) do
+      %Invite{} = invite -> if Invite.usable?(invite), do: invite
+      nil -> nil
+    end
+  end
+
+  def get_usable_invite(_), do: nil
+
+  @doc "Revokes every agent token the user has. Returns how many."
+  def revoke_all_api_tokens(%User{id: uid}) do
+    {n, _} =
+      from(t in ApiToken, where: t.user_id == ^uid and is_nil(t.revoked_at))
+      |> Repo.update_all(set: [revoked_at: DateTime.utc_now(:second)])
+
+    n
+  end
+
+  ## Administration
+
+  @doc """
+  The acting user, re-read from the database, if they are an admin right now.
+  Every admin action goes through this, so a role taken away takes effect
+  immediately, even in a page that was opened before.
+  """
+  def current_admin(%User{id: id}) do
+    case Repo.get(User, id) do
+      %User{role: "admin"} = admin -> admin
+      _ -> nil
+    end
+  end
+
+  def current_admin(_), do: nil
+
+  def list_users_for_admin do
+    from(u in User, order_by: [asc: u.inserted_at]) |> Repo.all()
+  end
+
+  def admin_count, do: Repo.aggregate(from(u in User, where: u.role == "admin"), :count)
+
+  @doc "Changes a member's role. The last admin can't step down."
+  def set_role(actor, %User{} = user, role) when role in ~w(admin member) do
+    case current_admin(actor) do
+      %User{} = admin -> do_set_role(admin, Repo.get!(User, user.id), role)
+      nil -> {:error, :forbidden}
+    end
+  end
+
+  def set_role(_, _, _), do: {:error, :forbidden}
+
+  defp do_set_role(admin, user, role) do
+    if user.role == "admin" and role == "member" and admin_count() <= 1 do
+      {:error, :last_admin}
+    else
+      with {:ok, user} <- user |> Ecto.Changeset.change(role: role) |> Repo.update() do
+        Audit.security(admin, "role_changed",
+          target_type: "user",
+          target_id: user.id,
+          metadata: %{role: role}
+        )
+
+        Audit.security(user, "role_changed_by_admin", metadata: %{role: role, by: admin.id})
+        {:ok, user}
+      end
+    end
+  end
+
+  @doc """
+  Creates a single-use password reset link for `user`, valid for 24 hours. The
+  admin hands it over in person or over a trusted channel. Returns the token.
+  """
+  def create_password_reset(actor, %User{} = user) do
+    case current_admin(actor) do
+      %User{} = admin -> do_create_password_reset(admin, user)
+      nil -> {:error, :forbidden}
+    end
+  end
+
+  defp do_create_password_reset(admin, user) do
+    from(t in UserToken, where: t.user_id == ^user.id and t.context == "reset_password")
+    |> Repo.delete_all()
+
+    {token, row} = UserToken.build_reset_password_token(user)
+    Repo.insert!(row)
+    Audit.security(admin, "password_reset_created", target_type: "user", target_id: user.id)
+    Audit.security(user, "password_reset_created_by_admin", metadata: %{by: admin.id})
+    {:ok, token}
+  end
+
+  def get_user_by_reset_password_token(token) do
+    with {:ok, query} <- UserToken.verify_reset_password_token_query(token),
+         %User{} = user <- Repo.one(query) do
+      user
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  Sets a new password from a reset link. Signs the account out everywhere and
+  uses up the link.
+  """
+  def reset_user_password(%User{} = user, attrs) do
+    with {:ok, {user, expired}} <-
+           user |> User.password_changeset(attrs) |> update_user_and_delete_all_tokens() do
+      # A reset means someone may have had access: their agent tokens go too.
+      revoke_all_api_tokens(user)
+      Audit.security(user, "password_reset")
+      {:ok, {user, expired}}
+    end
+  end
+
+  @doc "Turns off two-factor for someone who lost their devices and recovery codes."
+  def admin_reset_two_factor(actor, %User{} = user) do
+    case current_admin(actor) do
+      %User{} = admin -> do_admin_reset_two_factor(admin, user)
+      nil -> {:error, :forbidden}
+    end
+  end
+
+  defp do_admin_reset_two_factor(admin, user) do
+    Repo.transact(fn ->
+      from(p in Passkey, where: p.user_id == ^user.id) |> Repo.delete_all()
+      from(c in Aperture.Accounts.RecoveryCode, where: c.user_id == ^user.id) |> Repo.delete_all()
+
+      {:ok, user} =
+        user |> Ecto.Changeset.change(totp_secret: nil, totp_enabled_at: nil) |> Repo.update()
+
+      # Whoever is locked out may not be the only one who had access.
+      revoke_all_api_tokens(user)
+
+      Audit.security(admin, "two_factor_reset", target_type: "user", target_id: user.id)
+      Audit.security(user, "two_factor_reset_by_admin", metadata: %{by: admin.id})
+      {:ok, user}
+    end)
+  end
+
+  def has_passkeys?(%User{id: id}),
+    do: Repo.exists?(from(p in Passkey, where: p.user_id == ^id))
 end

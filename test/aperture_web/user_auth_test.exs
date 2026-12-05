@@ -24,7 +24,10 @@ defmodule ApertureWeb.UserAuthTest do
     test "stores the user token in the session", %{conn: conn, user: user} do
       conn = UserAuth.log_in_user(conn, user)
       assert token = get_session(conn, :user_token)
-      assert get_session(conn, :live_socket_id) == "users_sessions:#{Base.url_encode64(token)}"
+
+      assert get_session(conn, :live_socket_id) ==
+               "users_sessions:#{Base.url_encode64(Accounts.UserToken.hash(token))}"
+
       assert redirected_to(conn) == ~p"/"
       assert Accounts.get_user_by_session_token(token)
     end
@@ -184,7 +187,7 @@ defmodule ApertureWeb.UserAuthTest do
       assert get_session(conn, :user_remember_me)
 
       assert get_session(conn, :live_socket_id) ==
-               "users_sessions:#{Base.url_encode64(user_token)}"
+               "users_sessions:#{Base.url_encode64(Accounts.UserToken.hash(user_token))}"
     end
 
     test "does not authenticate if data is missing", %{conn: conn, user: user} do

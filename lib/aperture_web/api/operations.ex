@@ -26,6 +26,7 @@ defmodule ApertureWeb.Api.Operations do
       :method,
       :path,
       :scope,
+      :access,
       :description,
       :params,
       :required,
@@ -399,6 +400,27 @@ defmodule ApertureWeb.Api.Operations do
         %{id: @id},
         ["id"],
         &get_media/2
+      ),
+      op(
+        "get_media_link",
+        "Get a temporary media link",
+        :post,
+        "/media/:id/link",
+        "read",
+        "Media",
+        "Media URLs need your token. When you must hand a file to something that can't send it " <>
+          "(for example an image model that fetches URLs), this returns a link that works without a token " <>
+          "for 5 minutes. Works for any media you can see. Prefer downloading with your token instead.",
+        %{
+          id: @id,
+          variant: %{
+            type: "string",
+            enum: ["original", "display", "thumb", "poster"],
+            description: "Which rendition (default display; videos: original or poster)."
+          }
+        },
+        ["id"],
+        &get_media_link/2
       ),
       op(
         "set_video_cover",
@@ -1267,13 +1289,14 @@ defmodule ApertureWeb.Api.Operations do
     ]
   end
 
-  defp op(name, title, method, path, scope, group, description, params, required, handler) do
+  defp op(name, title, method, path, access, group, description, params, required, handler) do
     %Op{
       name: name,
       title: title,
       method: method,
       path: path,
-      scope: scope,
+      scope: token_scope(name, group, access),
+      access: access,
       group: group,
       description: description,
       params: params,
@@ -1281,6 +1304,18 @@ defmodule ApertureWeb.Api.Operations do
       handler: handler
     }
   end
+
+  # Sharing a post and replying to or reacting to a story all send a DM.
+  @sends_message ~w(share_post react_to_story reply_to_story)
+
+  defp token_scope(_name, "Messages", "read"), do: "messages:read"
+  defp token_scope(_name, "Messages", "write"), do: "messages:write"
+  defp token_scope(_name, "Activity", _), do: "notifications:read"
+  defp token_scope(name, _group, "write") when name in @sends_message, do: "messages:write"
+  defp token_scope(_name, "Account", "write"), do: "account:write"
+  defp token_scope(_name, "People", "write"), do: "social:write"
+  defp token_scope(_name, _group, "read"), do: "content:read"
+  defp token_scope(_name, _group, "write"), do: "content:write"
 
   def get(name), do: Enum.find(all(), &(&1.name == name))
 
@@ -1665,6 +1700,30 @@ defmodule ApertureWeb.Api.Operations do
       a -> {:ok, S.media(a)}
     end
   end
+
+  def get_media_link(ctx, %{"id" => id} = p) do
+    with %Media.Asset{} = asset <- Aperture.Repo.get(Media.Asset, id) || {:error, :not_found},
+         {:ok, needed} <- Media.authorize(ctx.user, {:asset, asset}) |> or_not_found(),
+         true <-
+           Aperture.Accounts.Scope.allows?(ctx.scope, needed) ||
+             {:error, :not_found},
+         path when is_binary(path) <- variant_path(asset, p["variant"]) || {:error, :not_found} do
+      {:ok,
+       %{
+         url: ApertureWeb.MediaController.signed_url(path),
+         expires_in: ApertureWeb.MediaController.link_max_age()
+       }}
+    end
+  end
+
+  defp or_not_found({:ok, _} = ok), do: ok
+  defp or_not_found(_), do: {:error, :not_found}
+
+  defp variant_path(a, "original"), do: a.path
+  defp variant_path(a, "thumb"), do: a.thumb_path
+  defp variant_path(a, "poster"), do: a.poster_path
+  defp variant_path(%{kind: "video"} = a, _), do: a.path
+  defp variant_path(a, _), do: a.display_path || a.path
 
   def set_video_cover(ctx, %{"id" => id} = p) do
     with %Media.Asset{kind: "video"} = a <-

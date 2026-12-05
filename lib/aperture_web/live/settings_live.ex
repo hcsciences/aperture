@@ -49,7 +49,17 @@ defmodule ApertureWeb.SettingsLive do
     assign(socket,
       page_title: "API tokens",
       tokens: Accounts.list_api_tokens(me(socket)),
-      token_form: to_form(%{"name" => "", "scope" => "read,write"}, as: :token)
+      activity_for: nil,
+      activity: [],
+      token_form:
+        to_form(
+          %{
+            "name" => "",
+            "scopes" => ["content:read", "content:write"],
+            "expires_in_days" => to_string(ApiToken.default_lifetime())
+          },
+          as: :token
+        )
     )
   end
 
@@ -136,16 +146,58 @@ defmodule ApertureWeb.SettingsLive do
   end
 
   def handle_event("create_token", %{"token" => params}, socket) do
-    scopes = if params["scope"] == "read", do: "read", else: "read,write"
+    user = me(socket)
 
-    case Accounts.create_api_token(me(socket), %{"name" => params["name"], "scopes" => scopes}) do
-      {:ok, token} -> {:noreply, socket |> assign(:new_token, token) |> load(:api_tokens)}
-      {:error, cs} -> {:noreply, assign(socket, :token_form, to_form(cs, as: :token))}
+    if Accounts.sudo_mode?(user, -10) do
+      attrs = %{
+        "name" => params["name"],
+        "scopes" => List.wrap(params["scopes"]) |> Enum.reject(&(&1 == "")),
+        "expires_in_days" => params["expires_in_days"]
+      }
+
+      case Accounts.create_api_token(user, attrs) do
+        {:ok, token} ->
+          Aperture.Audit.security(user, "token_created",
+            target_type: "api_token",
+            target_id: token.id,
+            metadata: %{name: token.name, scopes: token.scopes}
+          )
+
+          {:noreply, socket |> assign(:new_token, token) |> load(:api_tokens)}
+
+        {:error, cs} ->
+          {:noreply, assign(socket, :token_form, to_form(cs, as: :token))}
+      end
+    else
+      {:noreply,
+       socket
+       |> put_flash(:error, "Confirm your password to create a token.")
+       |> redirect(to: ~p"/accounts/login")}
+    end
+  end
+
+  def handle_event("token_activity", %{"id" => id}, socket) do
+    id = String.to_integer(id)
+
+    if socket.assigns.activity_for == id do
+      {:noreply, assign(socket, activity_for: nil, activity: [])}
+    else
+      {:noreply,
+       assign(socket,
+         activity_for: id,
+         activity: Aperture.Audit.list_for_token(me(socket), id, 100)
+       )}
     end
   end
 
   def handle_event("revoke_token", %{"id" => id}, socket) do
-    Accounts.revoke_api_token(me(socket), id)
+    with {:ok, token} <- Accounts.revoke_api_token(me(socket), id) do
+      Aperture.Audit.security(me(socket), "token_revoked",
+        target_type: "api_token",
+        target_id: token.id,
+        metadata: %{name: token.name}
+      )
+    end
 
     {:noreply,
      socket
@@ -158,8 +210,9 @@ defmodule ApertureWeb.SettingsLive do
   ## Render
 
   attr :current, :atom, required: true
+  attr :admin, :boolean, default: false
 
-  @doc "The settings navigation, shared with the security page."
+  @doc "The settings navigation, shared with the security and admin pages."
   def menu(assigns) do
     ~H"""
     <nav
@@ -167,7 +220,7 @@ defmodule ApertureWeb.SettingsLive do
       aria-label="Settings"
     >
       <.link
-        :for={{key, label, icon, path} <- menu_items()}
+        :for={{key, label, icon, path} <- menu_items(@admin)}
         navigate={path}
         class={[
           "flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5",
@@ -182,15 +235,17 @@ defmodule ApertureWeb.SettingsLive do
     """
   end
 
-  defp menu_items do
-    [
+  defp menu_items(admin?) do
+    base = [
       {:profile, "Edit profile", "hero-user-circle", ~p"/accounts/edit"},
       {:privacy, "Privacy", "hero-lock-closed", ~p"/accounts/privacy"},
       {:close_friends, "Close Friends", "hero-star", ~p"/accounts/close-friends"},
       {:blocked, "Blocked", "hero-no-symbol", ~p"/accounts/blocked"},
       {:api_tokens, "API and agents", "hero-command-line", ~p"/accounts/api-tokens"},
-      {:security, "Email and password", "hero-shield-check", ~p"/accounts/security"}
+      {:security, "Login and security", "hero-shield-check", ~p"/accounts/security"}
     ]
+
+    if admin?, do: base ++ [{:admin, "Server admin", "hero-server-stack", ~p"/admin"}], else: base
   end
 
   @impl true
@@ -200,7 +255,7 @@ defmodule ApertureWeb.SettingsLive do
       <div class="grid gap-6 px-4 pt-4 sm:px-0 md:grid-cols-[220px_1fr]">
         <div>
           <h1 class="mb-3 text-xl font-bold tracking-tight">Settings</h1>
-          <.menu current={@live_action} />
+          <.menu current={@live_action} admin={Aperture.Accounts.User.admin?(@current_scope.user)} />
         </div>
         <div class="min-w-0 max-w-xl">
           <%= case @live_action do %>
@@ -213,7 +268,13 @@ defmodule ApertureWeb.SettingsLive do
             <% :blocked -> %>
               <.blocked blocked={@blocked} />
             <% :api_tokens -> %>
-              <.api_tokens tokens={@tokens} form={@token_form} new_token={@new_token} />
+              <.api_tokens
+                tokens={@tokens}
+                form={@token_form}
+                new_token={@new_token}
+                activity_for={@activity_for}
+                activity={@activity}
+              />
           <% end %>
         </div>
       </div>
@@ -405,11 +466,42 @@ defmodule ApertureWeb.SettingsLive do
         required
         maxlength="60"
       />
+      <fieldset class="mb-4">
+        <legend class="mb-2 text-sm font-semibold">What can it do?</legend>
+        <p class="mb-3 text-xs text-muted">
+          Give each agent only what it needs. Text other people write can try to trick an agent,
+          so leave messages and account changes off unless the agent really needs them.
+        </p>
+        <input type="hidden" name="token[scopes][]" value="" />
+        <label
+          :for={{scope, desc} <- ApiToken.scope_descriptions()}
+          class="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2 hover:bg-sunken"
+        >
+          <input
+            type="checkbox"
+            name="token[scopes][]"
+            value={scope}
+            id={"scope-#{String.replace(scope, ":", "-")}"}
+            checked={scope in List.wrap(@form[:scopes].value)}
+            class="mt-0.5 size-4 rounded accent-current"
+          />
+          <span class="text-sm">
+            <code class="font-mono text-xs font-semibold">{scope}</code>
+            <span class="block text-muted">{desc}</span>
+          </span>
+        </label>
+        <p
+          :for={msg <- Enum.map(@form[:scopes].errors, &translate_error/1)}
+          class="mt-1 text-sm text-danger"
+        >
+          {msg}
+        </p>
+      </fieldset>
       <.input
-        field={@form[:scope]}
+        field={@form[:expires_in_days]}
         type="select"
-        label="Access"
-        options={[{"Read and write: post, comment, message", "read,write"}, {"Read only", "read"}]}
+        label="Expires after"
+        options={for d <- ApiToken.lifetimes(), do: {lifetime_label(d), to_string(d)}}
       />
       <.button variant="primary">Create token</.button>
     </.form>
@@ -422,11 +514,36 @@ defmodule ApertureWeb.SettingsLive do
           <p class="font-semibold">{t.name}</p>
           <p class="text-muted">
             <code class="font-mono">{t.token_prefix}…</code>
-            · {Enum.join(ApiToken.scope_list(t), " + ")} · {if t.last_used_at,
-              do: "used #{ago(t.last_used_at)}",
-              else: "never used"}
+            · {if t.last_used_at, do: "used #{ago(t.last_used_at)}", else: "never used"} · expires {Calendar.strftime(
+              t.expires_at,
+              "%b %-d, %Y"
+            )}
           </p>
+          <p class="mt-1 flex flex-wrap gap-1">
+            <code
+              :for={sc <- ApiToken.scope_list(t)}
+              class="rounded bg-sunken px-1.5 py-0.5 font-mono text-[11px]"
+            >{sc}</code>
+          </p>
+          <ol
+            :if={@activity_for == t.id}
+            id={"token-activity-#{t.id}"}
+            class="mt-3 max-h-72 space-y-1 overflow-y-auto rounded-lg bg-sunken p-3 font-mono text-xs"
+          >
+            <li :for={e <- @activity} class="flex gap-3">
+              <span class="shrink-0 text-muted">{Calendar.strftime(e.inserted_at, "%b %-d %H:%M:%S")}</span>
+              <span class="min-w-0 flex-1 truncate">{e.action}{if e.target_id, do: " ##{e.target_id}"}</span>
+              <span class={[e.outcome == "ok" && "text-ok", e.outcome != "ok" && "text-danger"]}>{e.outcome}</span>
+            </li>
+            <li :if={@activity == []} class="text-muted">Nothing yet.</li>
+          </ol>
         </div>
+        <.button
+          size="sm"
+          id={"token-activity-btn-#{t.id}"}
+          phx-click="token_activity"
+          phx-value-id={t.id}
+        >{if @activity_for == t.id, do: "Hide", else: "Activity"}</.button>
         <.button
           size="sm"
           variant="danger"
@@ -439,6 +556,12 @@ defmodule ApertureWeb.SettingsLive do
     </ul>
     """
   end
+
+  defp lifetime_label(7), do: "7 days"
+  defp lifetime_label(30), do: "30 days"
+  defp lifetime_label(90), do: "90 days"
+  defp lifetime_label(365), do: "1 year"
+  defp lifetime_label(d), do: "#{d} days"
 
   defp upload_error(:too_large), do: "That photo is too large."
   defp upload_error(:not_accepted), do: "Use a JPG, PNG, WebP or HEIC photo."

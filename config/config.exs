@@ -76,6 +76,23 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
+# Keep credentials and private content out of the logs.
+config :phoenix, :filter_parameters, [
+  "password",
+  "secret",
+  "token",
+  "code",
+  "setup_code",
+  "invite",
+  "proof",
+  "data",
+  "attestationObject",
+  "clientDataJSON",
+  "signature",
+  "body",
+  "caption"
+]
+
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 

@@ -4,11 +4,16 @@ defmodule ApertureWeb.Endpoint do
   # The session will be stored in the cookie and signed,
   # this means its contents can be read but not tampered with.
   # Set :encryption_salt if you would also like to encrypt it.
+  # The session cookie is encrypted, not just signed: it holds the session
+  # token and, mid sign-in, which account is waiting for its second step.
+  # Salts aren't secrets; keys come from SECRET_KEY_BASE.
   @session_options [
     store: :cookie,
     key: "_aperture_key",
     signing_salt: "M60tzfSf",
-    same_site: "Lax"
+    encryption_salt: "kq3TzV1x",
+    same_site: "Lax",
+    http_only: true
   ]
 
   socket "/live", Phoenix.LiveView.Socket,
@@ -27,13 +32,8 @@ defmodule ApertureWeb.Endpoint do
     only: ApertureWeb.static_paths(),
     raise_on_missing_only: code_reloading?
 
-  # User-uploaded media, stored outside the release under Aperture.Media.root/0.
-  # File names are random and immutable, so they can be cached for a long time.
-  plug Plug.Static,
-    at: "/media",
-    from: {Aperture.Media, :root, []},
-    gzip: false,
-    headers: %{"cache-control" => "public, max-age=31536000, immutable"}
+  # User-uploaded media is not served statically: ApertureWeb.MediaController
+  # checks that the viewer may see each file.
 
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.
@@ -48,6 +48,7 @@ defmodule ApertureWeb.Endpoint do
     param_key: "request_logger",
     cookie_key: "request_logger"
 
+  plug ApertureWeb.Plugs.RemoteIp
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
@@ -61,6 +62,6 @@ defmodule ApertureWeb.Endpoint do
 
   plug Plug.MethodOverride
   plug Plug.Head
-  plug Plug.Session, @session_options
+  plug ApertureWeb.Plugs.Session, @session_options
   plug ApertureWeb.Router
 end

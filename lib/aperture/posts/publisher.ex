@@ -4,7 +4,8 @@ defmodule Aperture.Posts.Publisher do
 
     * every 30 seconds, delivers the side effects (mention/tag notifications,
       feed broadcasts) of scheduled posts whose display date has arrived;
-    * every hour, removes uploaded media that was never attached to anything.
+    * every hour, removes uploaded media that was never attached to anything
+      and activity log entries past their retention period.
   """
   use GenServer
   require Logger
@@ -23,7 +24,12 @@ defmodule Aperture.Posts.Publisher do
   @impl true
   def handle_info(:tick, %{ticks: ticks} = state) do
     safely(fn -> Aperture.Posts.deliver_due_publications() end)
-    if rem(ticks, @purge_every) == 0, do: safely(fn -> Aperture.Media.purge_orphans() end)
+
+    if rem(ticks, @purge_every) == 0 do
+      safely(fn -> Aperture.Media.purge_orphans() end)
+      safely(fn -> Aperture.Audit.prune() end)
+    end
+
     schedule()
     {:noreply, %{state | ticks: ticks + 1}}
   end

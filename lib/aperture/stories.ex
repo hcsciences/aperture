@@ -153,6 +153,37 @@ defmodule Aperture.Stories do
     end)
   end
 
+  @doc """
+  Whether `viewer` (may be nil) may see `story`: the owner always; others when
+  they can see the owner's content, the audience includes them, and the story is
+  live or saved in a highlight. Scheduled and expired, unhighlighted stories are
+  the owner's alone.
+  """
+  def can_view_story?(viewer, %Story{} = story) do
+    story = Repo.preload(story, :user)
+    now = DateTime.utc_now()
+
+    cond do
+      viewer && viewer.id == story.user_id ->
+        true
+
+      not Social.can_view_content?(viewer, story.user) ->
+        false
+
+      story.audience == "close_friends" and not Social.close_friend?(story.user, viewer) ->
+        false
+
+      DateTime.compare(story.display_at, now) == :gt ->
+        false
+
+      DateTime.compare(story.expires_at, now) == :gt ->
+        true
+
+      true ->
+        Repo.exists?(from(i in Aperture.Stories.HighlightItem, where: i.story_id == ^story.id))
+    end
+  end
+
   @doc "Active stories of `owner` visible to `viewer`, oldest first."
   def list_active_stories(viewer, %User{} = owner) do
     if Social.can_view_content?(viewer, owner) do
@@ -301,7 +332,7 @@ defmodule Aperture.Stories do
                |> Highlight.changeset(Map.delete(attrs, "position"))
                |> Ecto.Changeset.put_change(
                  :cover_media_id,
-                 cover_for(attrs["cover_media_id"], stories, user)
+                 cover_for(attrs["cover_media_id"], stories)
                )
                |> Repo.insert() do
           insert_items(h, stories, 0)
@@ -324,14 +355,18 @@ defmodule Aperture.Stories do
         cs = Highlight.changeset(h, attrs)
 
         cs =
-          if attrs["cover_media_id"],
-            do:
-              Ecto.Changeset.put_change(
-                cs,
-                :cover_media_id,
-                cover_for(attrs["cover_media_id"], [], user)
-              ),
-            else: cs
+          if Map.has_key?(attrs, "cover_media_id") do
+            current = h |> Repo.preload(items: [story: :media]) |> Map.fetch!(:items)
+            stories = Enum.map(current, & &1.story) ++ to_add
+
+            Ecto.Changeset.put_change(
+              cs,
+              :cover_media_id,
+              cover_for(attrs["cover_media_id"], stories)
+            )
+          else
+            cs
+          end
 
         with {:ok, h} <- Repo.update(cs) do
           remove = List.wrap(attrs["remove_story_ids"] || []) |> Enum.map(&to_int/1)
@@ -384,9 +419,7 @@ defmodule Aperture.Stories do
       from(h in Highlight, where: h.user_id == ^owner.id, order_by: [asc: h.position, asc: h.id])
       |> Repo.all()
       |> Repo.preload([:cover_media, items: [story: @preloads]])
-      |> Enum.map(fn h ->
-        %{h | items: Enum.filter(h.items, &(cf? || &1.story.audience == "everyone"))}
-      end)
+      |> Enum.map(&visible_items(&1, cf?))
       |> Enum.reject(&(&1.items == []))
     else
       []
@@ -399,10 +432,25 @@ defmodule Aperture.Stories do
          h = get_highlight!(h.id),
          true <- Social.can_view_content?(viewer, h.user) do
       cf? = viewer && (viewer.id == h.user_id or Social.close_friend?(h.user, viewer))
-      {:ok, %{h | items: Enum.filter(h.items, &(cf? || &1.story.audience == "everyone"))}}
+      {:ok, visible_items(h, cf?)}
     else
       _ -> {:error, :not_found}
     end
+  end
+
+  # Keeps the stories the viewer may see. A chosen cover is always one of the
+  # highlight's own stories; if the viewer can't see that story, the cover
+  # falls back to the first story they can see.
+  defp visible_items(%Highlight{} = h, cf?) do
+    items = Enum.filter(h.items, &(cf? || &1.story.audience == "everyone"))
+    visible_media = MapSet.new(items, &(&1.story.media && &1.story.media.id))
+
+    cover =
+      if h.cover_media && MapSet.member?(visible_media, h.cover_media.id),
+        do: h.cover_media,
+        else: nil
+
+    %{h | items: items, cover_media: cover}
   end
 
   def highlight_cover(%Highlight{cover_media: %Media.Asset{} = m}), do: m
@@ -439,14 +487,17 @@ defmodule Aperture.Stories do
     Repo.insert_all(HighlightItem, rows, on_conflict: :nothing)
   end
 
-  defp cover_for(nil, [first | _], _user), do: first.media && first.media.id
-  defp cover_for(nil, [], _user), do: nil
+  # A cover must be the media of one of the highlight's stories, so choosing a
+  # cover can never publish a photo from somewhere else (a message, a draft).
+  # With no choice, the cover is the first story the viewer can see.
+  defp cover_for(nil, _stories), do: nil
+  defp cover_for("", _stories), do: nil
 
-  defp cover_for(id, _stories, user) do
-    case Repo.get_by(Media.Asset, id: id, user_id: user.id) do
-      nil -> nil
-      m -> m.id
-    end
+  defp cover_for(id, stories) do
+    id = if is_binary(id), do: String.to_integer(id), else: id
+    if Enum.any?(stories, &(&1.media && &1.media.id == id)), do: id, else: nil
+  rescue
+    ArgumentError -> nil
   end
 
   defp to_int(i) when is_integer(i), do: i

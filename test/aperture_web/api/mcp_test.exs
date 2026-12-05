@@ -8,7 +8,12 @@ defmodule ApertureWeb.McpTest do
 
   setup %{conn: conn} do
     user = user_fixture(username: "mcp_agent")
-    {:ok, token} = Accounts.create_api_token(user, %{"name" => "mcp"})
+
+    {:ok, token} =
+      Accounts.create_api_token(user, %{
+        "name" => "mcp",
+        "scopes" => Aperture.Accounts.ApiToken.valid_scopes()
+      })
 
     conn =
       conn

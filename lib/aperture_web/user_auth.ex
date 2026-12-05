@@ -11,10 +11,12 @@ defmodule ApertureWeb.UserAuth do
   # the session validity setting in UserToken.
   @max_cookie_age_in_days 14
   @remember_me_cookie "_aperture_web_user_remember_me"
+  # Encrypted, since it carries the session token itself.
   @remember_me_options [
-    sign: true,
+    encrypt: true,
     max_age: @max_cookie_age_in_days * 24 * 60 * 60,
-    same_site: "Lax"
+    same_site: "Lax",
+    http_only: true
   ]
 
   # How old the session token should be before a new one is issued. When a request is made
@@ -68,6 +70,8 @@ defmodule ApertureWeb.UserAuth do
   def fetch_current_scope_for_user(conn, _opts) do
     with {token, conn} <- ensure_user_token(conn),
          {user, token_inserted_at} <- Accounts.get_user_by_session_token(token) do
+      Accounts.touch_session(token, conn.remote_ip |> :inet.ntoa() |> to_string())
+
       conn
       |> assign(:current_scope, Scope.for_user(user))
       |> maybe_reissue_user_session_token(user, token_inserted_at)
@@ -80,7 +84,7 @@ defmodule ApertureWeb.UserAuth do
     if token = get_session(conn, :user_token) do
       {token, conn}
     else
-      conn = fetch_cookies(conn, signed: [@remember_me_cookie])
+      conn = fetch_cookies(conn, encrypted: [@remember_me_cookie])
 
       if token = conn.cookies[@remember_me_cookie] do
         {token, conn |> put_token_in_session(token) |> put_session(:user_remember_me, true)}
@@ -110,7 +114,7 @@ defmodule ApertureWeb.UserAuth do
   # function will clear the session to avoid fixation attacks. See the
   # renew_session function to customize this behaviour.
   defp create_or_extend_session(conn, user, params) do
-    token = Accounts.generate_user_session_token(user)
+    token = Accounts.generate_user_session_token(user, Aperture.Audit.conn_info(conn))
     remember_me = get_session(conn, :user_remember_me)
 
     conn
@@ -160,13 +164,21 @@ defmodule ApertureWeb.UserAuth do
   defp write_remember_me_cookie(conn, token) do
     conn
     |> put_session(:user_remember_me, true)
-    |> put_resp_cookie(@remember_me_cookie, token, @remember_me_options)
+    |> put_resp_cookie(
+      @remember_me_cookie,
+      token,
+      Keyword.put(
+        @remember_me_options,
+        :secure,
+        Application.get_env(:aperture, :secure_cookies, false)
+      )
+    )
   end
 
   defp put_token_in_session(conn, token) do
     conn
     |> put_session(:user_token, token)
-    |> put_session(:live_socket_id, user_session_topic(token))
+    |> put_session(:live_socket_id, raw_session_topic(token))
   end
 
   @doc """
@@ -178,7 +190,10 @@ defmodule ApertureWeb.UserAuth do
     end)
   end
 
+  # Topics are keyed by the stored (hashed) token, so a session can be
+  # disconnected from its database row alone.
   defp user_session_topic(token), do: "users_sessions:#{Base.url_encode64(token)}"
+  defp raw_session_topic(token), do: user_session_topic(Aperture.Accounts.UserToken.hash(token))
 
   @doc """
   Handles mounting and authenticating the current_scope in LiveViews.
@@ -216,11 +231,29 @@ defmodule ApertureWeb.UserAuth do
     {:cont, mount_current_scope(socket, session)}
   end
 
+  # Pages anyone may open when the server allows public viewing; otherwise only
+  # signed-in people. Signed-in people still go through the two-factor rule.
+  def on_mount(:viewer, _params, session, socket) do
+    socket = mount_current_scope(socket, session)
+    user = socket.assigns.current_scope && socket.assigns.current_scope.user
+
+    cond do
+      user ->
+        enforce_two_factor(socket, user)
+
+      Aperture.Server.public_viewing?() ->
+        {:cont, socket}
+
+      true ->
+        {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/accounts/login")}
+    end
+  end
+
   def on_mount(:require_authenticated, _params, session, socket) do
     socket = mount_current_scope(socket, session)
 
     if socket.assigns.current_scope && socket.assigns.current_scope.user do
-      {:cont, socket}
+      enforce_two_factor(socket, socket.assigns.current_scope.user)
     else
       socket =
         socket
@@ -253,6 +286,26 @@ defmodule ApertureWeb.UserAuth do
         |> Phoenix.LiveView.redirect(to: ~p"/accounts/login")
 
       {:halt, socket}
+    end
+  end
+
+  # When the server requires two-factor, an account without it can only reach
+  # the security page, where it turns two-factor on.
+  defp enforce_two_factor(socket, user) do
+    if socket.view != ApertureWeb.UserLive.Settings and
+         Aperture.Server.require_two_factor?() and
+         not Aperture.Accounts.User.two_factor?(user) do
+      socket =
+        socket
+        |> Phoenix.LiveView.put_flash(
+          :error,
+          "This server requires two-step sign-in. Turn it on to continue."
+        )
+        |> Phoenix.LiveView.redirect(to: ~p"/accounts/security")
+
+      {:halt, socket}
+    else
+      {:cont, socket}
     end
   end
 

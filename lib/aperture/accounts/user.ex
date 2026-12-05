@@ -42,11 +42,23 @@ defmodule Aperture.Accounts.User do
     field :hashed_password, :string, redact: true
     field :confirmed_at, :utc_datetime
     field :authenticated_at, :utc_datetime, virtual: true
+    field :role, :string, default: "member"
+    field :totp_secret, Aperture.Encrypted, redact: true
+    field :totp_enabled_at, :utc_datetime
+    field :totp_last_used_at, :utc_datetime
 
     timestamps(type: :utc_datetime)
   end
 
   def account_types, do: @account_types
+
+  @doc "Whether the user administers this server."
+  def admin?(%__MODULE__{role: "admin"}), do: true
+  def admin?(_), do: false
+
+  @doc "Whether two-factor sign-in is on for this user (a code app or a passkey)."
+  def two_factor?(%__MODULE__{totp_enabled_at: %DateTime{}}), do: true
+  def two_factor?(%__MODULE__{} = user), do: Aperture.Accounts.has_passkeys?(user)
 
   @doc """
   A user changeset for registering a new account with username, email and password.

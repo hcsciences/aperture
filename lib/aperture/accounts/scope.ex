@@ -18,7 +18,9 @@ defmodule Aperture.Accounts.Scope do
 
   alias Aperture.Accounts.User
 
-  defstruct user: nil, api_token: nil, scopes: ["read", "write"]
+  # A browser session (api_token nil) may do anything its user can. An API
+  # token is limited to its scopes.
+  defstruct user: nil, api_token: nil, scopes: :all
 
   @doc """
   Creates a scope for the given user.
@@ -31,8 +33,9 @@ defmodule Aperture.Accounts.Scope do
 
   def for_user(nil), do: nil
 
-  @doc "Whether the scope may perform an action that requires `scope` (\"read\" or \"write\")."
-  def allows?(%__MODULE__{scopes: scopes}, scope), do: scope in scopes
+  @doc "Whether the caller may perform an action that requires `scope`, such as \"content:read\"."
+  def allows?(%__MODULE__{scopes: :all}, _scope), do: true
+  def allows?(%__MODULE__{scopes: scopes}, scope) when is_list(scopes), do: scope in scopes
   def allows?(_, _), do: false
 
   def user_id(%__MODULE__{user: %User{id: id}}), do: id

@@ -81,8 +81,26 @@ if config_env() == :prod do
   config :aperture, ApertureWeb.Endpoint,
     url: [host: host, port: public_port, scheme: public_scheme],
     http: [ip: bind_ip],
-    check_origin: ["//#{host}", "//localhost", "//127.0.0.1"],
+    check_origin: ["//#{host}"],
     secret_key_base: secret_key_base
+
+  # Over HTTPS: HSTS, and cookies that are never sent over plain HTTP.
+  https? = public_scheme == "https"
+  config :aperture, hsts: https?, secure_cookies: https?
+
+  # Reverse proxies (besides loopback) allowed to report the client address in
+  # X-Forwarded-For, as a comma separated list of IPs.
+  trusted_proxies =
+    (System.get_env("TRUSTED_PROXIES") || "")
+    |> String.split(",", trim: true)
+    |> Enum.flat_map(fn ip ->
+      case ip |> String.trim() |> String.to_charlist() |> :inet.parse_address() do
+        {:ok, parsed} -> [parsed]
+        _ -> []
+      end
+    end)
+
+  config :aperture, :trusted_proxies, trusted_proxies
 
   # Where uploaded photos and videos live. Back this directory up with the database.
   config :aperture,

@@ -21,10 +21,12 @@ defmodule Aperture.AccountsFixtures do
   end
 
   def user_fixture(attrs \\ %{}) do
+    {role, attrs} = attrs |> Map.new() |> Map.pop(:role)
+
     {:ok, user} =
       attrs
       |> valid_user_attributes()
-      |> Accounts.register_user()
+      |> Accounts.register_user(role: role)
 
     user
   end
@@ -44,7 +46,7 @@ defmodule Aperture.AccountsFixtures do
 
   def override_token_authenticated_at(token, authenticated_at) when is_binary(token) do
     Aperture.Repo.update_all(
-      from(t in Accounts.UserToken, where: t.token == ^token),
+      from(t in Accounts.UserToken, where: t.token == ^Accounts.UserToken.hash(token)),
       set: [authenticated_at: authenticated_at]
     )
   end
@@ -53,7 +55,7 @@ defmodule Aperture.AccountsFixtures do
     dt = DateTime.add(DateTime.utc_now(:second), amount_to_add, unit)
 
     Aperture.Repo.update_all(
-      from(ut in Accounts.UserToken, where: ut.token == ^token),
+      from(ut in Accounts.UserToken, where: ut.token == ^Accounts.UserToken.hash(token)),
       set: [inserted_at: dt, authenticated_at: dt]
     )
   end

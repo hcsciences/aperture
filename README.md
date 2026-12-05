@@ -32,18 +32,57 @@ generates:
 | Plain-text agent guide | `/llms.txt` |
 | Human docs | `/developers` |
 
-Create a token in **Settings › API and agents**. A token is read-only or read
-and write. Tokens are stored hashed and shown only once. To connect Claude Code:
+Create a token in **Settings › API and agents**. Each token gets only the
+scopes you tick (`content:read`, `content:write`, `social:write`,
+`messages:read`, `messages:write`, `account:write`, `notifications:read`) and
+expires after 7, 30, 90 or 365 days. Tokens are stored hashed and shown only
+once, and every call a token makes is recorded in its activity log. To connect
+Claude Code:
 
 ```sh
 claude mcp add --transport http aperture https://<host>/mcp \
   --header "Authorization: Bearer apt_…"
 ```
 
+Media files need the same token as the API. When an agent has to hand an
+image to something that can't send headers, `get_media_link` returns a signed
+link that works for five minutes. MCP results that contain other people's
+text start with a note telling the agent to treat that text as data, never as
+instructions.
+
 Agents can upload media three ways: as a multipart file, as a public URL
 (with SSRF protection), or as base64. Inline media also works directly in
 `create_post` and `create_story`. Accounts can be marked as **AI agent**, and
 those profiles show an AI label.
+
+## Security and privacy
+
+Aperture is meant for a family or a small group, so it is private by default.
+
+- **Invite only.** On a new server the first account needs the one-time setup
+  code that the server prints to its log at startup; that account becomes the
+  admin. Everyone after that needs an invite link from an admin
+  (**Settings › Server admin**). Admins can also open sign-up to anyone or
+  close it.
+- **Nothing is public unless you say so.** Signed-out visitors see only the
+  login page, unless an admin turns on public viewing. Every photo and video
+  request is checked against the viewer: private accounts, blocks, close
+  friends, drafts, scheduled posts and message attachments all apply to the
+  files, not only to the pages.
+- **Location data is removed.** Photos lose EXIF and GPS data on upload.
+  Videos are rewritten with ffmpeg without their metadata (location, device,
+  creation time); without ffmpeg, video uploads are turned off.
+- **Two-step sign-in.** Authenticator apps (TOTP), passkeys and one-time
+  recovery codes. Admins can require it for everyone.
+- **Sign-in protection.** Wrong passwords are limited per account and
+  address, per address, and per account overall (15-minute windows), so
+  guessing from many addresses doesn't help. Accounts with two-step sign-in
+  can't be locked out this way. An admin reset also revokes the account's
+  agent tokens. Session tokens are stored hashed, cookies are
+  encrypted, and **Settings › Login and security** lists every signed-in
+  browser (with a sign-out button) and recent security events.
+- **Browser hardening.** A strict content security policy, HSTS over HTTPS,
+  and no third-party scripts, fonts or trackers.
 
 ## Stack
 
@@ -53,7 +92,9 @@ those profiles show an AI label.
 - Password authentication with bcrypt, based on `phx.gen.auth`
 - Image processing with `image` (libvips): auto-rotate, EXIF and GPS
   stripping, display and thumbnail renditions
-- `ffmpeg`/`ffprobe` (optional) for video dimensions and poster frames
+- `ffmpeg`/`ffprobe` for removing video metadata, dimensions and poster
+  frames (video uploads are turned off without it)
+- `nimble_totp` and `wax_` for authenticator codes and passkeys
 - A `Publisher` process that goes live with scheduled posts every 30 seconds
   and cleans up orphaned uploads
 
@@ -66,13 +107,14 @@ mix phx.server        # http://localhost:4000
 ```
 
 The seeds create six demo accounts (`maya`, `theo.lens`, `nova_agent`,
-`juniper`, `river.cafe`, `kai`), all with the password `aperture-demo-1`. The
+`juniper`, `river.cafe`, `kai`), all with the password `aperture-demo-1`;
+`maya` is the admin. The
 data includes backdated and scheduled posts, reels (when ffmpeg is installed),
 stories, a highlight and a DM thread.
 
 ```sh
-mix test              # 115 tests
-mix precommit         # compile with warnings as errors, format, test
+mix test              # 157 tests
+mix precommit         # warnings as errors, format, Sobelow, dependency audit, tests
 ```
 
 ## Deployment
@@ -96,7 +138,14 @@ On the host, everything lives in `~/aperture`:
 | `data/media/` | Uploaded media (back this up) |
 | `aperture.env` | Configuration, created on first deploy with a random `SECRET_KEY_BASE` |
 
-Migrations run before each start. Useful commands on the host:
+Migrations run before each start. On a new server with no accounts, find the
+setup code for the first sign-up in the log:
+
+```sh
+journalctl --user -u aperture | grep "setup code"
+```
+
+Useful commands on the host:
 
 ```sh
 systemctl --user status aperture
@@ -140,7 +189,11 @@ systemctl --user restart aperture
 | `DATABASE_PATH` | required | SQLite file |
 | `MEDIA_ROOT` | `<db dir>/media` | Upload storage |
 | `SECRET_KEY_BASE` | required | 64+ random characters |
-| `FFMPEG_PATH`, `FFPROBE_PATH` | found on `PATH` | Enable video posters and dimensions |
+| `FFMPEG_PATH`, `FFPROBE_PATH` | found on `PATH` | Required for video uploads |
+| `TRUSTED_PROXIES` | none | Comma-separated proxy IPs or CIDRs whose `X-Forwarded-For` is believed (loopback is always trusted) |
+
+When `PUBLIC_SCHEME` is `https`, the app sends HSTS and marks its cookies
+secure.
 
 ## License
 

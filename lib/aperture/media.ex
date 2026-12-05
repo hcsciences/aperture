@@ -18,6 +18,7 @@ defmodule Aperture.Media do
 
   import Ecto.Query, warn: false
 
+  require Logger
   alias Aperture.Repo
   alias Aperture.Media.Asset
   alias Aperture.Accounts.User
@@ -77,6 +78,133 @@ defmodule Aperture.Media do
 
   def update_alt_text(%Asset{} = asset, alt_text) do
     asset |> Asset.alt_text_changeset(%{alt_text: alt_text}) |> Repo.update()
+  end
+
+  ## Access
+
+  @doc """
+  Finds what a stored file belongs to: `{:asset, asset}` for post, story and
+  message media, `{:avatar, user}` for profile photos, or `nil`.
+  """
+  def resolve_path(path) when is_binary(path) do
+    query =
+      from a in Asset,
+        where:
+          a.path == ^path or a.display_path == ^path or a.thumb_path == ^path or
+            a.poster_path == ^path,
+        limit: 1
+
+    case Repo.one(query) do
+      %Asset{} = asset ->
+        {:asset, asset}
+
+      nil ->
+        case Repo.get_by(User, avatar_path: path) do
+          %User{} = user -> {:avatar, user}
+          nil -> nil
+        end
+    end
+  end
+
+  @doc """
+  Decides whether `viewer` (nil when signed out) may open a stored file.
+  Returns `{:ok, needed_scope}` (the API token scope this access counts as) or
+  `:error`. The owner's own files count too, so a token limited to
+  notifications can't read its owner's drafts or message attachments.
+
+  The rules follow what the viewer could see in the app: post media goes with
+  the post, story media with the story, message attachments with the
+  conversation, highlight covers with the owner's content. Media that isn't
+  attached to anything is the uploader's alone. When public viewing is off,
+  signed-out people get nothing.
+  """
+  def authorize(viewer, resolved)
+
+  def authorize(nil, resolved) do
+    if Aperture.Server.public_viewing?(), do: authorize_resolved(nil, resolved), else: :error
+  end
+
+  def authorize(viewer, resolved), do: authorize_resolved(viewer, resolved)
+
+  defp authorize_resolved(_viewer, nil), do: :error
+
+  defp authorize_resolved(viewer, {:avatar, %User{} = owner}) do
+    viewer_id = viewer && viewer.id
+
+    cond do
+      viewer_id == owner.id -> {:ok, "content:read"}
+      Aperture.Social.blocked_between?(viewer_id, owner.id) -> :error
+      true -> {:ok, "content:read"}
+    end
+  end
+
+  defp authorize_resolved(viewer, {:asset, %Asset{} = asset}) do
+    cond do
+      viewer && viewer.id == asset.user_id ->
+        {:ok, if(in_any_message?(asset.id), do: "messages:read", else: "content:read")}
+
+      asset.post_id && post_visible?(viewer, asset.post_id) ->
+        {:ok, "content:read"}
+
+      asset.story_id && story_visible?(viewer, asset.story_id) ->
+        {:ok, "content:read"}
+
+      viewer && in_member_conversation?(viewer, asset.id) ->
+        {:ok, "messages:read"}
+
+      true ->
+        :error
+    end
+  end
+
+  defp post_visible?(viewer, post_id) do
+    case Repo.get(Aperture.Posts.Post, post_id) do
+      nil -> false
+      post -> Aperture.Posts.can_view_post?(viewer, post)
+    end
+  end
+
+  defp story_visible?(viewer, story_id) do
+    case Repo.get(Aperture.Stories.Story, story_id) do
+      nil -> false
+      story -> Aperture.Stories.can_view_story?(viewer, story)
+    end
+  end
+
+  defp in_any_message?(asset_id),
+    do: Repo.exists?(from m in Aperture.Messaging.Message, where: m.media_id == ^asset_id)
+
+  defp in_member_conversation?(%User{id: vid}, asset_id) do
+    Repo.exists?(
+      from m in Aperture.Messaging.Message,
+        join: p in Aperture.Messaging.Member,
+        on: p.conversation_id == m.conversation_id,
+        where: m.media_id == ^asset_id and p.user_id == ^vid
+    )
+  end
+
+  @doc "The absolute file path for a stored relative path, refusing anything outside the media root."
+  def safe_file(path) do
+    root = Path.expand(root())
+    full = Path.expand(Path.join(root, path))
+
+    if String.starts_with?(full, root <> "/") and File.regular?(full),
+      do: {:ok, full},
+      else: :error
+  end
+
+  @doc "Content type for a stored file, by extension."
+  def content_type_for(path) do
+    case Path.extname(path) |> String.downcase() do
+      ".jpg" -> "image/jpeg"
+      ".jpeg" -> "image/jpeg"
+      ".png" -> "image/png"
+      ".webp" -> "image/webp"
+      ".mp4" -> "video/mp4"
+      ".mov" -> "video/quicktime"
+      ".webm" -> "video/webm"
+      _ -> "application/octet-stream"
+    end
   end
 
   ## Ingest
@@ -141,8 +269,13 @@ defmodule Aperture.Media do
     path = base <> ext
     dest = Path.join(root(), path)
     File.mkdir_p!(Path.dirname(dest))
-    File.cp!(tmp, dest)
 
+    with :ok <- sanitize_video(tmp, dest, ext) do
+      store_video(user, dest, base, path, content_type, opts)
+    end
+  end
+
+  defp store_video(user, dest, base, path, content_type, opts) do
     probe = probe_video(dest)
 
     poster_path =
@@ -502,6 +635,41 @@ defmodule Aperture.Media do
   end
 
   ## Video helpers (optional ffmpeg)
+
+  @doc """
+  Rewrites a video without its metadata, so location, device and date tags never
+  reach storage. Streams are copied, not re-encoded, and only the first video
+  track and the audio tracks are kept: data tracks (where phones put live
+  location and other timed metadata), subtitles and chapters are dropped.
+
+  Fails closed: without ffmpeg the video is refused rather than stored as is.
+  """
+  def sanitize_video(src, dest, ext) do
+    case ffmpeg() do
+      nil ->
+        {:error, "video uploads are turned off: the server needs ffmpeg to remove location data"}
+
+      exe ->
+        container_flags = if ext in [".mp4", ".mov"], do: ["-movflags", "+faststart"], else: []
+
+        args =
+          ["-y", "-v", "error", "-i", src] ++
+            ["-map", "0:v:0", "-map", "0:a?", "-c", "copy"] ++
+            ["-map_metadata", "-1", "-map_metadata:s:v", "-1", "-map_metadata:s:a", "-1"] ++
+            ["-map_chapters", "-1", "-dn", "-sn", "-fflags", "+bitexact"] ++
+            container_flags ++ [dest]
+
+        case System.cmd(exe, args, stderr_to_stdout: true) do
+          {_, 0} ->
+            :ok
+
+          {out, _} ->
+            File.rm(dest)
+            Logger.warning("video sanitize failed: #{String.slice(out, 0, 500)}")
+            {:error, "could not process video"}
+        end
+    end
+  end
 
   defp ffprobe,
     do: Application.get_env(:aperture, :ffprobe_path) || System.find_executable("ffprobe")

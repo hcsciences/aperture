@@ -10,7 +10,45 @@ defmodule ApertureWeb.Api.Executor do
   alias ApertureWeb.Api.Operations.Op
   alias Aperture.Accounts.Scope
 
-  def run(%Op{} = op, %Scope{} = scope, raw_params) do
+  @doc """
+  Runs `op`. `meta` carries request details for the activity log: `:via`
+  ("rest" or "mcp"), `:ip` and `:user_agent`. Every call made with an API token
+  is logged, whatever its outcome.
+  """
+  def run(%Op{} = op, %Scope{} = scope, raw_params, meta \\ []) do
+    result = do_run(op, scope, raw_params)
+    log_call(op, scope, raw_params, result, meta)
+    result
+  end
+
+  defp log_call(op, %Scope{api_token: %{id: token_id}, user: user}, params, result, meta) do
+    {outcome, status} =
+      case result do
+        {:ok, status, _} -> {"ok", status}
+        {:error, status, %{code: code}} -> {code, status}
+        {:error, status, _} -> {"error", status}
+      end
+
+    target_id =
+      case params["id"] do
+        id when is_integer(id) -> id
+        id when is_binary(id) -> with({n, ""} <- Integer.parse(id), do: n, else: (_ -> nil))
+        _ -> nil
+      end
+
+    Aperture.Audit.log(user, "agent", op.name,
+      api_token_id: token_id,
+      outcome: outcome,
+      target_id: target_id,
+      ip: meta[:ip],
+      user_agent: meta[:user_agent],
+      metadata: %{via: meta[:via] || "rest", status: status, scope: op.scope}
+    )
+  end
+
+  defp log_call(_op, _scope, _params, _result, _meta), do: :ok
+
+  defp do_run(op, scope, raw_params) do
     with :ok <- authorize(op, scope),
          {:ok, params} <- Operations.cast_params(op, raw_params) do
       ctx = %{user: scope.user, scope: scope}

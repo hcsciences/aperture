@@ -4,11 +4,19 @@ defmodule ApertureWeb.RestApiTest do
   import Aperture.AccountsFixtures
   import Aperture.ContentFixtures
 
+  import Ecto.Query
+
   alias Aperture.{Accounts, Social}
 
   setup %{conn: conn} do
     user = user_fixture(username: "agent_one", account_type: "agent")
-    {:ok, token} = Accounts.create_api_token(user, %{"name" => "test"})
+
+    {:ok, token} =
+      Accounts.create_api_token(user, %{
+        "name" => "test",
+        "scopes" => Aperture.Accounts.ApiToken.valid_scopes()
+      })
+
     %{user: user, token: token.plaintext, api: authed(conn, token.plaintext)}
   end
 
@@ -70,7 +78,12 @@ defmodule ApertureWeb.RestApiTest do
 
     # Another account can't see it yet.
     other = user_fixture()
-    {:ok, t} = Accounts.create_api_token(other, %{"name" => "other"})
+
+    {:ok, t} =
+      Accounts.create_api_token(other, %{
+        "name" => "other",
+        "scopes" => Aperture.Accounts.ApiToken.valid_scopes()
+      })
 
     assert %{"error" => %{"code" => "not_found"}} =
              conn |> authed(t.plaintext) |> get("/api/v1/posts/#{id}") |> json_response(404)
@@ -83,9 +96,58 @@ defmodule ApertureWeb.RestApiTest do
   end
 
   test "read-only tokens can't write", %{conn: conn, user: user} do
-    {:ok, t} = Accounts.create_api_token(user, %{"name" => "ro", "scopes" => "read"})
+    {:ok, t} = Accounts.create_api_token(user, %{"name" => "ro", "scopes" => "content:read"})
     conn = conn |> authed(t.plaintext) |> post("/api/v1/posts", %{"caption" => "x"})
     assert %{"error" => %{"code" => "insufficient_scope"}} = json_response(conn, 403)
+  end
+
+  test "a token only reaches what its scopes cover", %{conn: conn, user: user} do
+    {:ok, t} =
+      Accounts.create_api_token(user, %{
+        "name" => "poster",
+        "scopes" => ["content:read", "content:write"]
+      })
+
+    api = authed(conn, t.plaintext)
+    assert %{"username" => _} = api |> get("/api/v1/me") |> json_response(200)
+
+    assert %{"error" => %{"code" => "insufficient_scope", "message" => msg}} =
+             api |> get("/api/v1/conversations") |> json_response(403)
+
+    assert msg =~ "messages:read"
+
+    assert %{"error" => %{"code" => "insufficient_scope"}} =
+             build_conn()
+             |> authed(t.plaintext)
+             |> post("/api/v1/users/someone/follow")
+             |> json_response(403)
+  end
+
+  test "expired tokens are rejected", %{conn: conn, user: user} do
+    {:ok, t} = Accounts.create_api_token(user, %{"name" => "old", "scopes" => ["content:read"]})
+
+    Aperture.Repo.update_all(
+      from(x in Aperture.Accounts.ApiToken, where: x.id == ^t.id),
+      set: [expires_at: DateTime.add(DateTime.utc_now(:second), -60)]
+    )
+
+    assert conn |> authed(t.plaintext) |> get("/api/v1/me") |> json_response(401)
+  end
+
+  test "every call a token makes lands in the owner's activity log", %{conn: conn, user: user} do
+    {:ok, t} =
+      Accounts.create_api_token(user, %{"name" => "logged", "scopes" => ["content:read"]})
+
+    conn |> authed(t.plaintext) |> get("/api/v1/me") |> json_response(200)
+
+    build_conn()
+    |> authed(t.plaintext)
+    |> post("/api/v1/posts", %{"caption" => "x"})
+    |> json_response(403)
+
+    assert [denied, ok] = Aperture.Audit.list_for_token(user, t.id)
+    assert ok.action == "get_me" and ok.outcome == "ok"
+    assert denied.action == "create_post" and denied.outcome == "insufficient_scope"
   end
 
   test "validation errors explain themselves", %{api: api} do

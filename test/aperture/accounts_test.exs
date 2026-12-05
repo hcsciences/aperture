@@ -106,10 +106,13 @@ defmodule Aperture.AccountsTest do
   describe "API tokens" do
     test "create, verify and revoke" do
       user = user_fixture()
-      {:ok, token} = Accounts.create_api_token(user, %{"name" => "agent", "scopes" => "read"})
+
+      {:ok, token} =
+        Accounts.create_api_token(user, %{"name" => "agent", "scopes" => ["content:read"]})
+
       assert "apt_" <> _ = token.plaintext
 
-      assert {:ok, %Scope{user: %User{id: id}, scopes: ["read"]}} =
+      assert {:ok, %Scope{user: %User{id: id}, scopes: ["content:read"]}} =
                Accounts.verify_api_token(token.plaintext)
 
       assert id == user.id
@@ -123,8 +126,42 @@ defmodule Aperture.AccountsTest do
       assert [] = Accounts.list_api_tokens(user)
     end
 
+    test "tokens need at least one valid scope and a supported lifetime" do
+      user = user_fixture()
+      assert {:error, cs} = Accounts.create_api_token(user, %{"name" => "none"})
+      assert %{scopes: [_ | _]} = errors_on(cs)
+
+      assert {:error, cs} =
+               Accounts.create_api_token(user, %{"name" => "x", "scopes" => ["write"]})
+
+      assert %{scopes: [_ | _]} = errors_on(cs)
+
+      assert {:error, cs} =
+               Accounts.create_api_token(user, %{
+                 "name" => "x",
+                 "scopes" => ["content:read"],
+                 "expires_in_days" => "10000"
+               })
+
+      assert %{expires_at: [_ | _]} = errors_on(cs)
+
+      {:ok, t} =
+        Accounts.create_api_token(user, %{
+          "name" => "week",
+          "scopes" => ["content:read"],
+          "expires_in_days" => "7"
+        })
+
+      assert DateTime.diff(t.expires_at, DateTime.utc_now(), :day) in 6..7
+    end
+
     test "a token can't be revoked by someone else" do
-      {:ok, token} = Accounts.create_api_token(user_fixture(), %{"name" => "agent"})
+      {:ok, token} =
+        Accounts.create_api_token(user_fixture(), %{
+          "name" => "agent",
+          "scopes" => ["content:read"]
+        })
+
       assert {:error, :not_found} = Accounts.revoke_api_token(user_fixture(), token.id)
     end
   end

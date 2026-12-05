@@ -134,13 +134,16 @@ else
   users =
     Map.new(people, fn p ->
       {:ok, u} =
-        Accounts.register_user(%{
-          "username" => p.username,
-          "name" => p.name,
-          "email" => "#{String.replace(p.username, ".", "_")}@example.com",
-          "password" => password,
-          "account_type" => p.account_type
-        })
+        Accounts.register_user(
+          %{
+            "username" => p.username,
+            "name" => p.name,
+            "email" => "#{String.replace(p.username, ".", "_")}@example.com",
+            "password" => password,
+            "account_type" => p.account_type
+          },
+          role: if(p.username == "maya", do: "admin", else: "member")
+        )
 
       {:ok, u} =
         Accounts.update_user_profile(

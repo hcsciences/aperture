@@ -17,35 +17,41 @@ defmodule Aperture.Accounts.UserToken do
     field :context, :string
     field :sent_to, :string
     field :authenticated_at, :utc_datetime
+    field :user_agent, :string
+    field :ip, :string
+    field :last_seen_at, :utc_datetime
     belongs_to :user, Aperture.Accounts.User
 
     timestamps(type: :utc_datetime, updated_at: false)
   end
 
   @doc """
-  Generates a token that will be stored in a signed place,
-  such as session or cookie. As they are signed, those
-  tokens do not need to be hashed.
+  Generates a session token for a signed cookie or session.
 
-  The reason why we store session tokens in the database, even
-  though Phoenix already provides a session cookie, is because
-  Phoenix's default session cookies are not persisted, they are
-  simply signed and potentially encrypted. This means they are
-  valid indefinitely, unless you change the signing/encryption
-  salt.
+  Only a SHA-256 hash of the token is stored, so someone who reads the database
+  can't use what they find there to sign in. Storing sessions at all lets each
+  one be listed (with its device) and signed out individually.
 
-  Therefore, storing them allows individual user
-  sessions to be expired. The token system can also be extended
-  to store additional data, such as the device used for logging in.
-  You could then use this information to display all valid sessions
-  and devices in the UI and allow users to explicitly expire any
-  session they deem invalid.
+  `info` may carry `:user_agent` and `:ip` for the list of signed-in devices.
   """
-  def build_session_token(user) do
+  def build_session_token(user, info \\ []) do
     token = :crypto.strong_rand_bytes(@rand_size)
     dt = user.authenticated_at || DateTime.utc_now(:second)
-    {token, %UserToken{token: token, context: "session", user_id: user.id, authenticated_at: dt}}
+
+    {token,
+     %UserToken{
+       token: hash(token),
+       context: "session",
+       user_id: user.id,
+       authenticated_at: dt,
+       user_agent: info[:user_agent] && String.slice(info[:user_agent], 0, 255),
+       ip: info[:ip],
+       last_seen_at: DateTime.utc_now(:second)
+     }}
   end
+
+  @doc "The stored form of a session token."
+  def hash(token), do: :crypto.hash(@hash_algorithm, token)
 
   @doc """
   Checks if the token is valid and returns its underlying lookup query.
@@ -57,7 +63,7 @@ defmodule Aperture.Accounts.UserToken do
   """
   def verify_session_token_query(token) do
     query =
-      from token in by_token_and_context_query(token, "session"),
+      from token in by_token_and_context_query(hash(token), "session"),
         join: user in assoc(token, :user),
         where: token.inserted_at > ago(@session_validity_in_days, "day"),
         select: {%{user | authenticated_at: token.authenticated_at}, token.inserted_at}
@@ -142,6 +148,28 @@ defmodule Aperture.Accounts.UserToken do
         query =
           from token in by_token_and_context_query(hashed_token, context),
             where: token.inserted_at > ago(@change_email_validity_in_days, "day")
+
+        {:ok, query}
+
+      :error ->
+        :error
+    end
+  end
+
+  @reset_password_validity_in_hours 24
+
+  @doc "Builds a single-use password reset link token (stored hashed)."
+  def build_reset_password_token(user), do: build_hashed_token(user, "reset_password", user.email)
+
+  @doc "Looks up the user for a reset link token that hasn't expired."
+  def verify_reset_password_token_query(token) do
+    case Base.url_decode64(token, padding: false) do
+      {:ok, decoded} ->
+        query =
+          from t in by_token_and_context_query(hash(decoded), "reset_password"),
+            join: user in assoc(t, :user),
+            where: t.inserted_at > ago(^@reset_password_validity_in_hours, "hour"),
+            select: user
 
         {:ok, query}
 

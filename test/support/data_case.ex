@@ -37,7 +37,15 @@ defmodule Aperture.DataCase do
   """
   def setup_sandbox(tags) do
     pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Aperture.Repo, shared: not tags[:async])
-    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+    # Server settings are cached and rate-limit counters live in memory; start
+    # every test from a clean slate.
+    Aperture.Server.clear_cache()
+    Aperture.RateLimit.reset_all()
+
+    on_exit(fn ->
+      Aperture.Server.clear_cache()
+      Ecto.Adapters.SQL.Sandbox.stop_owner(pid)
+    end)
   end
 
   @doc """

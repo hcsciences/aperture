@@ -15,13 +15,14 @@ defmodule Aperture.Application do
       {DNSCluster, query: Application.get_env(:aperture, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Aperture.PubSub},
       {Task.Supervisor, name: Aperture.TaskSupervisor},
+      Aperture.RateLimit,
       # Start to serve requests, typically the last entry
       ApertureWeb.Endpoint
     ]
 
     children =
       if Application.get_env(:aperture, :start_publisher, true),
-        do: children ++ [Aperture.Posts.Publisher],
+        do: children ++ [Aperture.Posts.Publisher, {Task, &Aperture.Server.announce_setup/0}],
         else: children
 
     # See https://elixir.hexdocs.pm/Supervisor.html

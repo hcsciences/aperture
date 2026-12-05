@@ -165,10 +165,19 @@ defmodule ApertureWeb.PagesTest do
 
   test "creating and revoking an API token", %{conn: conn, user: user} do
     {:ok, lv, _} = live(conn, ~p"/accounts/api-tokens")
-    lv |> form("#token-form", token: %{name: "My agent", scope: "read,write"}) |> render_submit()
+
+    lv
+    |> form("#token-form",
+      token: %{name: "My agent", scopes: ["content:read", "content:write"], expires_in_days: "30"}
+    )
+    |> render_submit()
+
     assert has_element?(lv, "#new-token")
     assert render(lv) =~ "claude mcp add"
     [token] = Aperture.Accounts.list_api_tokens(user)
+    assert token.scopes == "content:read,content:write"
+    lv |> element("#token-activity-btn-#{token.id}") |> render_click()
+    assert has_element?(lv, "#token-activity-#{token.id}")
     lv |> element("#token-#{token.id} button", "Revoke") |> render_click()
     assert Aperture.Accounts.list_api_tokens(user) == []
   end

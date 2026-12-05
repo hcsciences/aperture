@@ -1,0 +1,16 @@
+[
+  verbose: false,
+  private: false,
+  skip: true,
+  router: "",
+  exit: "low",
+  format: "compact",
+  out: "",
+  threshold: "medium",
+  # Config.HTTPS: TLS ends at the reverse proxy (Tailscale Serve or similar).
+  # When PUBLIC_SCHEME is https the app sends HSTS and marks cookies secure at
+  # runtime (config/runtime.exs), which Sobelow can't see.
+  ignore: ["Config.HTTPS"],
+  ignore_files: [],
+  version: false
+]

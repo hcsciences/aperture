@@ -230,3 +230,91 @@ export const EditDate = {
     })
   }
 }
+
+// ── Passkeys (WebAuthn) ─────────────────────────────────────────────────────
+// The server creates the challenge and checks the answer; these hooks only
+// carry bytes between it and the browser's passkey prompt.
+
+const fromB64 = s => {
+  const pad = "=".repeat((4 - (s.length % 4)) % 4)
+  const bin = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"))
+  return Uint8Array.from(bin, c => c.charCodeAt(0)).buffer
+}
+
+const toB64 = buf =>
+  btoa(String.fromCharCode(...new Uint8Array(buf)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "")
+
+const passkeysSupported = () =>
+  typeof window.PublicKeyCredential !== "undefined" && !!navigator.credentials
+
+// Signs in with a passkey: <button phx-hook="PasskeyAuth" id="...">.
+export const PasskeyAuth = {
+  mounted() {
+    if (!passkeysSupported()) {
+      this.el.disabled = true
+      this.el.title = "This browser doesn't support passkeys"
+      return
+    }
+    this.el.addEventListener("click", () => {
+      this.pushEvent("passkey_begin", {}, async ({options}) => {
+        try {
+          const cred = await navigator.credentials.get({
+            publicKey: {
+              ...options,
+              challenge: fromB64(options.challenge),
+              allowCredentials: options.allowCredentials.map(c => ({...c, id: fromB64(c.id)}))
+            }
+          })
+          this.pushEvent("passkey_finish", {
+            rawId: toB64(cred.rawId),
+            authenticatorData: toB64(cred.response.authenticatorData),
+            signature: toB64(cred.response.signature),
+            clientDataJSON: toB64(cred.response.clientDataJSON)
+          })
+        } catch (_e) {
+          this.pushEvent("passkey_cancel", {})
+        }
+      })
+    })
+  }
+}
+
+// Adds a passkey: <button phx-hook="PasskeyRegister" id="..." data-name-input="#id">.
+export const PasskeyRegister = {
+  mounted() {
+    if (!passkeysSupported()) {
+      this.el.disabled = true
+      this.el.title = "This browser doesn't support passkeys"
+      return
+    }
+    this.el.addEventListener("click", () => {
+      const input = this.el.dataset.nameInput && document.querySelector(this.el.dataset.nameInput)
+      const name = input ? input.value : ""
+      this.pushEvent("passkey_register_begin", {}, async ({options}) => {
+        try {
+          const cred = await navigator.credentials.create({
+            publicKey: {
+              ...options,
+              challenge: fromB64(options.challenge),
+              user: {...options.user, id: fromB64(options.user.id)},
+              excludeCredentials: options.excludeCredentials.map(c => ({...c, id: fromB64(c.id)})),
+              pubKeyCredParams: [{type: "public-key", alg: -7}, {type: "public-key", alg: -257}],
+              authenticatorSelection: {residentKey: "preferred", userVerification: "preferred"},
+              attestation: "none"
+            }
+          })
+          this.pushEvent("passkey_register_finish", {
+            name,
+            attestationObject: toB64(cred.response.attestationObject),
+            clientDataJSON: toB64(cred.response.clientDataJSON)
+          })
+        } catch (_e) {
+          this.pushEvent("passkey_cancel", {})
+        }
+      })
+    })
+  }
+}

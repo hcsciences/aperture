@@ -9,7 +9,14 @@ defmodule ApertureWeb.Router do
     plug :fetch_live_flash
     plug :put_root_layout, html: {ApertureWeb.Layouts, :root}
     plug :protect_from_forgery
-    plug :put_secure_browser_headers
+    # A baseline policy; SecurityHeaders replaces it with one that also names
+    # this server's WebSocket address, and adds HSTS.
+    plug :put_secure_browser_headers, %{
+      "content-security-policy" =>
+        "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    }
+
+    plug ApertureWeb.Plugs.SecurityHeaders
     plug :fetch_current_scope_for_user
   end
 
@@ -17,8 +24,24 @@ defmodule ApertureWeb.Router do
     plug :accepts, ["json"]
   end
 
+  # Uploaded media: a session cookie or a bearer token identifies the viewer,
+  # and every request is checked (see MediaController).
+  pipeline :media do
+    plug :fetch_session
+    # Media is GET only; this is a no-op for GET but keeps the pipeline safe if
+    # that ever changes.
+    plug :protect_from_forgery
+    plug :fetch_current_scope_for_user
+    plug ApertureWeb.Plugs.OptionalBearer
+  end
+
   pipeline :api_auth do
     plug ApertureWeb.Plugs.ApiAuth
+  end
+
+  scope "/media", ApertureWeb do
+    pipe_through :media
+    get "/*path", MediaController, :show
   end
 
   # ── Agent interfaces ──────────────────────────────────────────────────
@@ -72,6 +95,8 @@ defmodule ApertureWeb.Router do
     # Also used to re-authenticate ("sudo mode") before sensitive changes.
     live_session :login, on_mount: [{ApertureWeb.UserAuth, :mount_current_scope}] do
       live "/accounts/login", UserLive.Login, :new
+      live "/accounts/login/verify", UserLive.TwoFactorVerify, :new
+      live "/accounts/reset/:token", UserLive.ResetPassword, :edit
     end
   end
 
@@ -79,6 +104,7 @@ defmodule ApertureWeb.Router do
     pipe_through [:browser]
 
     post "/users/log-in", UserSessionController, :create
+    post "/users/log-in/verify", UserSessionController, :verify
     delete "/users/log-out", UserSessionController, :delete
   end
 
@@ -107,6 +133,9 @@ defmodule ApertureWeb.Router do
       live "/accounts/api-tokens", SettingsLive, :api_tokens
       live "/accounts/security", UserLive.Settings, :edit
       live "/accounts/security/confirm-email/:token", UserLive.Settings, :confirm_email
+      live "/admin", AdminLive, :members
+      live "/admin/invites", AdminLive, :invites
+      live "/admin/settings", AdminLive, :settings
     end
 
     post "/users/update-password", UserSessionController, :update_password
@@ -118,7 +147,7 @@ defmodule ApertureWeb.Router do
     get "/developers", DocsController, :index
 
     live_session :public,
-      on_mount: [{ApertureWeb.UserAuth, :mount_current_scope}, ApertureWeb.Live.Nav] do
+      on_mount: [{ApertureWeb.UserAuth, :viewer}, ApertureWeb.Live.Nav] do
       live "/", HomeLive, :index
       live "/explore", ExploreLive, :index
       live "/explore/search", ExploreLive, :search

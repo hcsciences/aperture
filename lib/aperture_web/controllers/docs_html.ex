@@ -92,10 +92,7 @@ defmodule ApertureWeb.DocsHTML do
                   ]}>{op.method |> to_string() |> String.upcase()}</span>
                   <code class="min-w-0 flex-1 truncate font-mono text-sm">/api/v1{op.path}</code>
                   <code class="hidden font-mono text-xs text-muted sm:block">{op.name}</code>
-                  <span
-                    :if={op.scope == :write}
-                    class="rounded-full bg-sunken px-2 py-0.5 text-[11px] font-semibold text-muted"
-                  >write</span>
+                  <span class="hidden rounded-full bg-sunken px-2 py-0.5 font-mono text-[11px] font-semibold text-muted md:inline">{op.scope}</span>
                   <.icon
                     name="hero-chevron-down-mini"
                     class="size-4 text-muted transition-transform group-open:rotate-180"

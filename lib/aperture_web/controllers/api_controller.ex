@@ -14,7 +14,9 @@ defmodule ApertureWeb.ApiController do
       {:ok, op, path_params} ->
         raw = params |> Map.delete("path") |> Map.merge(path_params)
 
-        case Executor.run(op, conn.assigns.current_scope, raw) do
+        meta = [via: "rest"] ++ Aperture.Audit.conn_info(conn)
+
+        case Executor.run(op, conn.assigns.current_scope, raw, meta) do
           {:ok, status, data} -> conn |> put_status(status) |> json(data)
           {:error, status, error} -> conn |> put_status(status) |> json(%{error: error})
         end
