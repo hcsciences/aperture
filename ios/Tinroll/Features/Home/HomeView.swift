@@ -43,6 +43,7 @@ struct HomeView: View {
                 }
             }
         }
+        .readableContent(Layout.column)
         .background(Palette.paper)
         .accessibilityIdentifier("home")
         .refreshable { await load() }

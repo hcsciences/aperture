@@ -32,12 +32,16 @@ struct NotificationsView: View {
                             .accessibilityHidden(true)
                     }
                     .padding(.vertical, 2)
+                    // The whole row, Spacer included: a plain button is otherwise tappable only
+                    // where it draws, which leaves a dead middle on a wide screen.
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .listRowBackground(item.read ? Color.clear : Palette.action.opacity(0.06))
             }
         }
         .listStyle(.plain)
+        .readableContent(Layout.reading)
         .accessibilityIdentifier("notifications")
         .overlay {
             if loaded, items.isEmpty {

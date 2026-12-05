@@ -20,6 +20,7 @@ struct InboxView: View {
             }
         }
         .listStyle(.plain)
+        .readableContent(Layout.reading)
         .accessibilityIdentifier("inbox")
         .overlay {
             if loaded, conversations.isEmpty {
@@ -62,6 +63,9 @@ struct InboxView: View {
             }
         }
         .padding(.vertical, 2)
+        // The whole row, Spacer included: a plain button is otherwise tappable only where it
+        // draws, which leaves a dead middle on a wide screen.
+        .contentShape(.rect)
     }
 
     private func preview(_ message: Message?) -> String {
@@ -111,6 +115,7 @@ struct ThreadView: View {
             }
             .padding(Space.m)
         }
+        .readableContent(Layout.reading)
         .defaultScrollAnchor(.bottom)
         .accessibilityIdentifier("thread")
         .scrollDismissesKeyboard(.interactively)
@@ -211,6 +216,8 @@ struct ThreadView: View {
         }
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)
+        .frame(maxWidth: Layout.reading)
+        .frame(maxWidth: .infinity)
         .background(.bar)
     }
 

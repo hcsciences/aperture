@@ -5,8 +5,13 @@
 #
 #     bash ios/Scripts/test.sh
 #
-# APERTURE_DESTINATION overrides the simulator, e.g. an older runtime:
+# The simulator tests run on an iPhone 17 Pro and an iPad Pro 11-inch, one after the other.
+# APERTURE_DESTINATION overrides the iPhone, APERTURE_IPAD_DESTINATION the iPad, and
+# APERTURE_IPAD_DESTINATION=none skips the iPad:
 #     APERTURE_DESTINATION='platform=iOS Simulator,id=<udid>' bash ios/Scripts/test.sh
+#
+# The iPhone Duo isn't here: no script can fold or open its simulator, so check it by hand
+# (see ios/CLAUDE.md).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -23,37 +28,50 @@ swift test --package-path Packages/ApertureKit
 # invisible without this.
 xcodegen generate
 
-# An iPhone 17 Pro simulator on the newest iOS runtime that has one, unless overridden. Pinning
-# by id keeps a loosely matching name from selecting a beta.
-if [[ -z "${APERTURE_DESTINATION:-}" ]]; then
-  UDID=$(xcrun simctl list devices available --json | python3 -c '
+# A simulator by exact name on the newest iOS runtime that has one, else the first whose name
+# starts with the fallback. Pinning by id keeps a loosely matching name from selecting a beta.
+find_simulator() {
+  xcrun simctl list devices available --json | python3 -c '
 import json, sys, re
+exact, prefix = sys.argv[1], sys.argv[2]
 data = json.load(sys.stdin)["devices"]
 def version(key):
     m = re.search(r"iOS-(\d+)-(\d+)", key)
     return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 runtimes = sorted((k for k in data if "iOS" in k), key=version, reverse=True)
-# An ordinary iPhone 17 Pro on the newest runtime that has one, else any iPhone.
-for wanted in (lambda d: d["name"] == "iPhone 17 Pro", lambda d: d["name"].startswith("iPhone")):
+for wanted in (lambda d: d["name"] == exact, lambda d: d["name"].startswith(prefix)):
     found = [d for r in runtimes for d in data[r] if wanted(d)]
     if found:
         print(found[0]["udid"])
         break
-')
-  if [[ -z "$UDID" ]]; then
-    echo "No iPhone simulator found. Install an iOS runtime in Xcode > Settings > Components." >&2
+' "$1" "$2"
+}
+
+destination_for() {
+  local udid
+  udid=$(find_simulator "$1" "$2")
+  if [[ -z "$udid" ]]; then
+    echo "No $2 simulator found. Install an iOS runtime in Xcode > Settings > Components." >&2
     exit 1
   fi
-  APERTURE_DESTINATION="platform=iOS Simulator,id=$UDID"
   # A stale install keeps old resources around; start clean.
-  xcrun simctl uninstall "$UDID" com.hcsciences.tinroll 2>/dev/null || true
+  xcrun simctl uninstall "$udid" com.hcsciences.tinroll 2>/dev/null || true
+  echo "platform=iOS Simulator,id=$udid"
+}
+
+APERTURE_DESTINATION="${APERTURE_DESTINATION:-$(destination_for "iPhone 17 Pro" "iPhone")}"
+DESTINATIONS=(-destination "$APERTURE_DESTINATION")
+if [[ "${APERTURE_IPAD_DESTINATION:-}" != "none" ]]; then
+  APERTURE_IPAD_DESTINATION="${APERTURE_IPAD_DESTINATION:-$(destination_for "iPad Pro 11-inch (M5)" "iPad")}"
+  DESTINATIONS+=(-destination "$APERTURE_IPAD_DESTINATION")
 fi
 
 # Cleared immediately before the run: xcodebuild refuses to overwrite a result bundle.
 rm -rf "$RESULT_BUNDLE"
 
+# One device at a time: two simulators testing at once have fought over resources.
 xcodebuild -project Tinroll.xcodeproj -scheme Tinroll \
-  -destination "$APERTURE_DESTINATION" \
+  "${DESTINATIONS[@]}" -disable-concurrent-destination-testing \
   -derivedDataPath "$DERIVED_DATA" \
   -resultBundlePath "$RESULT_BUNDLE" \
   test

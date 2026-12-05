@@ -35,6 +35,7 @@ struct EditProfileView: View {
                 Section { Text(error).foregroundStyle(Palette.heart) }
             }
         }
+        .readableContent(Layout.reading)
         .navigationTitle("Edit profile")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

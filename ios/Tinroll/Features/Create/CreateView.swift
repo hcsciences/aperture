@@ -114,6 +114,7 @@ struct CreateView: View {
                 }
             }
             .accessibilityIdentifier("composer")
+            .readableContent(Layout.reading)
             .navigationTitle(destination == .post ? "New post" : "New story")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

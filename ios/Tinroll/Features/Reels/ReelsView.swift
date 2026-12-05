@@ -26,7 +26,11 @@ struct ReelsView: View {
         .scrollIndicators(.hidden)
         .accessibilityIdentifier("reels")
         .background(.black)
-        .ignoresSafeArea(edges: .top)
+        // Top to bottom: each page is the screen's full height, so paging never shows a strip of
+        // the next reel above the home indicator (visible on iPad, where the tab bar is at the
+        // top). Not the sides: the folded iPhone Duo's tab rail is there and would cover the
+        // like and comment buttons.
+        .ignoresSafeArea(edges: .vertical)
         .overlay {
             if reels.loadedOnce, reels.posts.isEmpty {
                 StatusView(systemImage: "play.rectangle", title: "No reels yet", message: reels.error ?? "Short videos from people you follow show up here.")
@@ -102,6 +106,8 @@ private struct ReelPage: View {
             .padding(.bottom, 96)
         }
         .clipped()
+        // On a wide screen the reel keeps its portrait shape, with black on either side.
+        .portraitFrame()
         .sheet(isPresented: $showingComments) {
             NavigationStack {
                 PostDetailView(postID: post.id, initial: post)

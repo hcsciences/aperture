@@ -49,6 +49,8 @@ struct StoryViewer: View {
                             .padding(.trailing, Space.l)
                             .padding(.bottom, isHighlight || story.author.id == app.me?.id ? Space.xl : 84)
                     }
+                    // On a wide screen the story keeps its portrait shape, centered on black.
+                    .portraitFrame()
             } else {
                 ProgressView().tint(.white)
             }

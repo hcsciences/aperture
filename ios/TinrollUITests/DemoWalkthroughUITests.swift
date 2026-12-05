@@ -44,17 +44,19 @@ final class DemoWalkthroughUITests: XCTestCase {
         app.buttons["Comments"].firstMatch.tap()
         XCTAssertTrue(element("post-detail").waitForExistence(timeout: 5))
         capture("03-post")
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack()
 
         // Activity and messages from the feed's toolbar.
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Notifications'")).firstMatch.tap()
         XCTAssertTrue(element("notifications").waitForExistence(timeout: 5))
         capture("04-activity")
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack()
 
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Messages'")).firstMatch.tap()
         XCTAssertTrue(element("inbox").waitForExistence(timeout: 5))
-        app.cells.firstMatch.tap()
+        let conversation = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'conversation-'")).firstMatch
+        XCTAssertTrue(conversation.waitForExistence(timeout: 5))
+        conversation.tap()
         XCTAssertTrue(element("thread").waitForExistence(timeout: 5))
         capture("05-thread")
 
@@ -103,12 +105,34 @@ final class DemoWalkthroughUITests: XCTestCase {
         app.descendants(matching: .any)[identifier].firstMatch
     }
 
+    /// The back button. iOS 27 moves it out of the navigation bar into a toolbar (and, on an
+    /// open iPhone Duo, to the side), so find it by its identifier anywhere.
+    private func goBack() {
+        app.buttons["BackButton"].firstMatch.tap()
+    }
+
+    /// A tab: in the tab bar on a phone, in the top bar or side rail on iPad and the open Duo.
     private func tab(_ name: String) {
-        app.tabBars.buttons[name].firstMatch.tap()
+        let inTabBar = app.tabBars.buttons[name].firstMatch
+        if inTabBar.exists {
+            inTabBar.tap()
+        } else {
+            let candidates = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
+            let tabTypes: Set<XCUIElement.ElementType> = [.button, .radioButton, .tab]
+            guard let target = candidates.first(where: { tabTypes.contains($0.elementType) && $0.isHittable }) else {
+                XCTFail("no tab named \(name)")
+                return
+            }
+            target.tap()
+        }
     }
 
     private func capture(_ name: String) {
-        let shot = app.screenshot()
+        // The screen the app is on. An iPhone Duo has two and only one is lit (the inner one
+        // when open, the outer one when folded); a dark display compresses to almost nothing, so
+        // the screenshot with the most image data is the lit one.
+        let shot = XCUIScreen.screens.map { $0.screenshot() }
+            .max { $0.pngRepresentation.count < $1.pngRepresentation.count } ?? app.screenshot()
         let attachment = XCTAttachment(screenshot: shot)
         attachment.name = name
         attachment.lifetime = .keepAlways

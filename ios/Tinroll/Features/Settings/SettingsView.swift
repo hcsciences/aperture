@@ -62,6 +62,7 @@ struct SettingsView: View {
                 }
             }
         }
+        .readableContent(Layout.reading)
         .accessibilityIdentifier("settings")
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)

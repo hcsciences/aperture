@@ -3,8 +3,9 @@
 Tinroll is the native SwiftUI client for an Aperture server (the Phoenix app one folder up).
 The app's name is Tinroll; the server stays Aperture (Apple owns the "Aperture" trademark for
 photo software, so it can't be the App Store name). In UI copy, the app is Tinroll and the
-thing you connect to is an Aperture server. iPhone only, iOS 26+, Swift 6 language mode,
-portrait. Bundle `com.hcsciences.tinroll`, team HRZ5TR595Y.
+thing you connect to is an Aperture server. iPhone and iPad (and the iPhone Duo, folded or
+open), iOS 26+, Swift 6 language mode; portrait on iPhone, every orientation on iPad. Bundle
+`com.hcsciences.tinroll`, team HRZ5TR595Y.
 
 ## Layout
 
@@ -25,7 +26,7 @@ portrait. Bundle `com.hcsciences.tinroll`, team HRZ5TR595Y.
 ## Commands
 
 ```bash
-bash Scripts/test.sh                          # the gate: package tests, xcodegen, simulator tests
+bash Scripts/test.sh                          # the gate: package tests, xcodegen, iPhone + iPad tests
 swift test --package-path Packages/ApertureKit # the package alone, seconds
 
 # screenshots of every screen
@@ -40,8 +41,22 @@ xcodebuild ... -only-testing:TinrollUITests/LocalServerSignInUITests test \
 
 Never run two `xcodebuild` test runs at once; they fight over the simulator.
 
+The iPhone Duo can't be folded or opened by a script, so the gate skips it. Check it by hand
+after layout changes: open (or fold) the "iPhone Duo" simulator, then run the walkthrough on it
+with `APERTURE_SCREENSHOTS_DIR` (the test captures the largest display). iOS 27 moves the back
+button into a toolbar and the tabs out of a tab bar; the walkthrough's `goBack()`/`tab()`
+handle both.
+
+TestFlight: `VERSION=v1.0.0 bash Scripts/release.sh` (gate, archive, validate, upload with the
+team API key). Signing, the App ID and the app record are in `docs/testflight-setup.md`;
+`Scripts/store/asc.sh` calls the App Store Connect API.
+
 ## Rules
 
+- Wide screens (iPad, Duo open) get a reading width, not a stretched phone: scroll views and
+  lists use `.readableContent(Layout.column / .grid / .reading)`, reels and stories
+  `.portraitFrame()`, grids five columns at regular width. A plain-style button row needs
+  `.contentShape(.rect)`, or its `Spacer` is a dead zone on a wide row.
 - Colors come from `Palette` (the web app's palette as light/dark pairs). Don't type a color
   in a view.
 - Media on a server is private: images go through `RemoteImage`/`ImagePipeline` (it sends the
@@ -65,4 +80,3 @@ Never run two `xcodebuild` test runs at once; they fight over the simulator.
   an open thread every 8 seconds meanwhile.
 - Editing posts, highlights, close friends, follow requests, blocking/muting, starting a new
   conversation, changing the profile photo: all on the web for now.
-- TestFlight: archive script and App Store Connect record.

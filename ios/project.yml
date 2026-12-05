@@ -33,9 +33,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.hcsciences.tinroll
-        # iPhone only. Adding iPad later is fine; dropping it after shipping is not (App Store
-        # error 90101).
-        TARGETED_DEVICE_FAMILY: "1"
+        # iPhone and iPad. Once a version ships with iPad, it can't be dropped (App Store error
+        # 90101). Layouts adapt by size class and Layout's widths, which also serves the iPhone
+        # Duo open.
+        TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     # An explicit Info.plist: the generated-plist route never emits the top-level
     # CFBundleIconName that App Store validation reads.
@@ -49,6 +50,12 @@ targets:
         UILaunchScreen:
           UIColorName: ""
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # iPad multitasking needs every orientation.
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         # Servers on a home network (http://192.168.1.20:4000, macmini.local) during setup.
         # Anything on the internet must be HTTPS; ServerAddress refuses plain HTTP there too.
         NSAppTransportSecurity:
@@ -68,7 +75,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.hcsciences.tinroll.uitests
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         # XcodeGen doesn't default this; without it there's no Info.plist and signing fails.
         GENERATE_INFOPLIST_FILE: YES
     dependencies:

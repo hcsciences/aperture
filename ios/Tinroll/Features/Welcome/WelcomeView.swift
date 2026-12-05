@@ -15,10 +15,13 @@ struct WelcomeView: View {
     @State private var working = false
     @State private var problem: String?
     @FocusState private var addressFocused: Bool
+    /// A short screen (iPhone SE, the iPhone Duo folded): tighter spacing so "Try the demo" is on
+    /// screen without scrolling. App Review starts there.
+    @State private var short = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.xxl) {
+            VStack(alignment: .leading, spacing: short ? Space.xl : Space.xxl) {
                 hero
                 if let server {
                     serverCard(server.url, server.info)
@@ -35,12 +38,13 @@ struct WelcomeView: View {
                 demoButton
             }
             .padding(.horizontal, Space.xl)
-            .padding(.top, 56)
+            .padding(.top, short ? Space.l : 56)
             .padding(.bottom, Space.xl)
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .onGeometryChange(for: Bool.self) { $0.size.height < 760 } action: { short = $0 }
         .background(Palette.paper)
         .animation(.easeInOut(duration: 0.2), value: server?.url)
         .animation(.easeInOut(duration: 0.2), value: problem)
@@ -58,7 +62,7 @@ struct WelcomeView: View {
             Label("tinroll", systemImage: "film")
                 .font(.title3.weight(.bold))
                 .foregroundStyle(Palette.ink)
-            DateStampView(date: .now, height: 52)
+            DateStampView(date: .now, height: short ? 40 : 52)
                 .padding(.vertical, Space.s)
             Text("Share photos, reels and stories on the date you choose.")
                 .font(.title2.weight(.semibold))

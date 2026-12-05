@@ -79,6 +79,8 @@ struct MainTabView: View {
             }
             .badge(app.me?.pendingFollowRequests ?? 0)
         }
+        // A tab bar on a phone; on iPad, a bar that opens into a sidebar.
+        .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
         .sheet(isPresented: $showingCreate) {
             CreateView()

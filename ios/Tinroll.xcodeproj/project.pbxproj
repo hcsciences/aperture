@@ -13,6 +13,7 @@
 		2CC6B98CC806E570B1E49414 /* CreateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DD60C227ADBC1D242D99551 /* CreateView.swift */; };
 		3A59F902BE76F004483C4E7D /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7646C6AE5FEBBE445367235B /* ProfileView.swift */; };
 		3B20503E3FB1B9C9A7C15079 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = F97F863ECD3ECF8BBD7D4F07 /* Components.swift */; };
+		4595754CD341F62999B03D7E /* Layout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81D543A4520A3CC05053406C /* Layout.swift */; };
 		4D93AC65246787BA56FA6A9D /* LocalServerSignInUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 434851CC015CA333C1617D3A /* LocalServerSignInUITests.swift */; };
 		4E95357E1FD9AED11FB916C8 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B54D431B2A35A361496ACA /* SettingsView.swift */; };
 		5484F2454474C19A24645406 /* ApertureKit in Frameworks */ = {isa = PBXBuildFile; productRef = 270503BC2651D2C9E97B2152 /* ApertureKit */; };
@@ -66,6 +67,7 @@
 		7646C6AE5FEBBE445367235B /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		7952C6E2469080170395F2E2 /* PostDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostDetailView.swift; sourceTree = "<group>"; };
 		7E588CFFE635F0BB68337B92 /* TinrollUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TinrollUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		81D543A4520A3CC05053406C /* Layout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Layout.swift; sourceTree = "<group>"; };
 		820698FF4CEA43022DA926BA /* Routes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Routes.swift; sourceTree = "<group>"; };
 		85C520E71A8D005AFDDE25B9 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		8A14F0B7A226F396996C29B3 /* StoryViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryViewer.swift; sourceTree = "<group>"; };
@@ -99,6 +101,7 @@
 				F97F863ECD3ECF8BBD7D4F07 /* Components.swift */,
 				69E27B0994A9BC1CB318BCC4 /* DateStampView.swift */,
 				95F10C89618952F7DDE2D25D /* ImagePipeline.swift */,
+				81D543A4520A3CC05053406C /* Layout.swift */,
 				EB1DD29697797B3585BDE650 /* LoopingVideoView.swift */,
 				D1E2F712EB3CD8624768A88A /* Theme.swift */,
 			);
@@ -401,6 +404,7 @@
 				B60C67D58ED7AE66038C6DF3 /* HomeView.swift in Sources */,
 				BE082ED46B354325AEA6F305 /* ImagePipeline.swift in Sources */,
 				C7DF2639E608E32395BE9B14 /* InboxView.swift in Sources */,
+				4595754CD341F62999B03D7E /* Layout.swift in Sources */,
 				0922ECBE7B056C9702E77797 /* LoopingVideoView.swift in Sources */,
 				D24F1EFE863E3329AAE7889D /* NotificationsView.swift in Sources */,
 				E26F00F1D67D790C42FD960D /* PostCard.swift in Sources */,
@@ -504,7 +508,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.hcsciences.tinroll;
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -520,7 +524,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.hcsciences.tinroll;
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -536,7 +540,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.hcsciences.tinroll.uitests;
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = Tinroll;
 			};
 			name = Release;
@@ -623,7 +627,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.hcsciences.tinroll.uitests;
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = Tinroll;
 			};
 			name = Debug;

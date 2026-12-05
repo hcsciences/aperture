@@ -50,6 +50,7 @@ struct ProfileView: View {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
+        .readableContent(Layout.grid)
         .background(Palette.paper)
         .accessibilityIdentifier("profile")
         .refreshable { await load() }
@@ -219,14 +220,19 @@ struct ProfileView: View {
     }
 }
 
-/// A three-column grid of square thumbnails with the date stamp on each.
+/// A grid of square thumbnails with the date stamp on each: three columns on a phone, five on a
+/// wide screen.
 struct PostGrid: View {
     var posts: [Post]
     var isLast: (Post) -> Bool = { _ in false }
     var onReachEnd: () -> Void = {}
 
     @Environment(Router.self) private var router
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 2), count: sizeClass == .regular ? 5 : 3)
+    }
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 2) {

@@ -21,6 +21,7 @@ struct SearchView: View {
                             .padding(.top, 80)
                     }
                 }
+                .readableContent(Layout.grid)
                 .refreshable { await explore.reload(app: app) }
             } else {
                 resultsList
@@ -110,6 +111,7 @@ struct SearchView: View {
             }
         }
         .listStyle(.plain)
+        .readableContent(Layout.reading)
         .scrollDismissesKeyboard(.immediately)
     }
 }
@@ -154,6 +156,7 @@ struct HashtagView: View {
                 }
             }
         }
+        .readableContent(Layout.grid)
         .background(Palette.paper)
         .navigationTitle("#\(name)")
         .navigationBarTitleDisplayMode(.inline)

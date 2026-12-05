@@ -41,6 +41,7 @@ struct PostDetailView: View {
             }
             .padding(.bottom, Space.xl)
         }
+        .readableContent(Layout.column)
         .background(Palette.paper)
         .accessibilityIdentifier("post-detail")
         .scrollDismissesKeyboard(.interactively)
@@ -73,6 +74,8 @@ struct PostDetailView: View {
         }
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)
+        .frame(maxWidth: Layout.column)
+        .frame(maxWidth: .infinity)
         .background(.bar)
     }
 
