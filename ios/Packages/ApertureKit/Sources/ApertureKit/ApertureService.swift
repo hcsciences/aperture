@@ -177,6 +177,8 @@ public struct PostEdit: Sendable, Equatable {
     public var displayAt: Date
     public var commentsDisabled: Bool
     public var hideLikeCount: Bool
+    /// The post's photos and videos to keep, in order: some of its own, at least one.
+    public var mediaIDs: [Int]
 
     public init(_ post: Post) {
         caption = post.caption ?? ""
@@ -184,6 +186,7 @@ public struct PostEdit: Sendable, Equatable {
         displayAt = post.displayAt
         commentsDisabled = post.commentsDisabled
         hideLikeCount = post.hideLikeCount
+        mediaIDs = post.media.map(\.id)
     }
 
     /// The fields that differ from `post`, as the API names them. A date within the same
@@ -197,6 +200,7 @@ public struct PostEdit: Sendable, Equatable {
         }
         if commentsDisabled != post.commentsDisabled { fields["comments_disabled"] = commentsDisabled }
         if hideLikeCount != post.hideLikeCount { fields["hide_like_count"] = hideLikeCount }
+        if !mediaIDs.isEmpty, mediaIDs != post.media.map(\.id) { fields["media_ids"] = mediaIDs }
         return fields
     }
 }

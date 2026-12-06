@@ -25,6 +25,12 @@ final class DemoMoreUITests: XCTestCase {
         XCTAssertTrue(element("post-5").waitForExistence(timeout: 5), "Theo's post is in Favorites")
         XCTAssertFalse(element("post-2").exists, "your own posts aren't")
         capture("p01-favorites")
+
+        // Pinch a photo: it zooms above everything, then springs back on release.
+        let photo = element("media-5")
+        photo.pinch(withScale: 3, velocity: 0.6)
+        XCTAssertTrue(photo.waitForExistence(timeout: 3))
+        XCTAssertTrue(photo.isHittable, "back in place after letting go")
         app.buttons["Following"].firstMatch.tap()
         XCTAssertTrue(element("home").waitForExistence(timeout: 5))
 
@@ -101,6 +107,37 @@ final class DemoMoreUITests: XCTestCase {
         // Reels and tagged posts on the profile.
         element("profile-tab-reels").tap()
         element("profile-tab-posts").tap()
+        XCTAssertTrue(element("grid-post-1").waitForExistence(timeout: 5))
+
+        // Edit a carousel's items: remove one, move another earlier; the order sticks.
+        app.buttons["grid-post-1"].firstMatch.tap()
+        XCTAssertTrue(element("post-detail").waitForExistence(timeout: 5))
+        func openEdit() {
+            app.buttons["post-options"].firstMatch.tap()
+            let edit = app.buttons["Edit"].firstMatch
+            XCTAssertTrue(edit.waitForExistence(timeout: 3))
+            edit.tap()
+            XCTAssertTrue(element("edit-post").waitForExistence(timeout: 5))
+        }
+        openEdit()
+        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier MATCHES 'edit-media-[0-9]+'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5), "a carousel lists its items")
+        let ids = rows.allElementsBoundByIndex.sorted { $0.frame.minY < $1.frame.minY }.map(\.identifier)
+        XCTAssertEqual(ids.count, 3)
+        let (first, second, third) = (ids[0], ids[1], ids[2])
+        app.buttons["remove-media-" + second.dropFirst("edit-media-".count)].firstMatch.tap()
+        XCTAssertTrue(element(second).waitForNonExistence(timeout: 3))
+        element(third).buttons["Move earlier"].tap()
+        capture("p08b-edit-carousel")
+        app.buttons["save-post"].firstMatch.tap()
+        XCTAssertTrue(element("edit-post").waitForNonExistence(timeout: 5), "saving closes the sheet")
+        openEdit()
+        XCTAssertTrue(element(third).waitForExistence(timeout: 5))
+        XCTAssertFalse(element(second).exists, "the removed item is gone")
+        XCTAssertLessThan(element(third).frame.minY, element(first).frame.minY, "the new order stuck")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(element("edit-post").waitForNonExistence(timeout: 5))
+        goBack()
         XCTAssertTrue(element("grid-post-1").waitForExistence(timeout: 5))
 
         // A new highlight from past stories.

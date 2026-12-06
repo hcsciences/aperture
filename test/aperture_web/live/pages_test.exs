@@ -149,6 +149,19 @@ defmodule ApertureWeb.PagesTest do
              :eq
   end
 
+  test "editing a carousel: remove an item and reorder the rest", %{conn: conn, user: user} do
+    carousel = post_fixture(user, media_count: 3)
+    [a, b, c] = Enum.map(carousel.media, & &1.id)
+    {:ok, lv, _} = live(conn, ~p"/p/#{carousel.id}/edit")
+
+    lv |> element("#remove-media-#{b}") |> render_click()
+    refute has_element?(lv, "#edit-media-#{b}")
+    lv |> element("#edit-media-#{c} button[aria-label='Move earlier']") |> render_click()
+    lv |> form("#edit-form") |> render_submit()
+
+    assert Enum.map(Posts.get_post!(carousel.id).media, & &1.id) == [c, a]
+  end
+
   test "studio lists scheduled posts and can publish now", %{conn: conn, scheduled: scheduled} do
     {:ok, lv, _} = live(conn, ~p"/studio")
     assert has_element?(lv, "#studio-post-#{scheduled.id}")

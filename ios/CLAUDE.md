@@ -85,6 +85,13 @@ this Mac (gate, archive, validate, upload with the team API key). Every push to 
   in an ephemeral `ASWebAuthenticationSession`. The consent page's CSP allows a form redirect
   to `aperture:` for that reason (server side, `OAuthController.allow_form_redirect/2`).
   The sign-in plumbing keeps the server's names (`aperture://oauth`, client `aperture-ios`).
+- Pinch to zoom: `.pinchToZoom { … }` (`Design/PinchZoom.swift`) hands the pinched photo or
+  video to `AppModel.zoom`, and `ZoomLayer`, laid over the root view, draws it above
+  everything until it springs back.
+- Stories play as Instagram's do (`StoryViewer`): photos 5 s; videos follow the player (the
+  bar waits while it loads) up to 60 s. One drag gesture handles tap (left third back), hold
+  (pause) and swipe down; a long-press gesture never ends after a quick tap, which left
+  stories stuck paused.
 - American English in code, comments and UI copy.
 
 ## Push notifications

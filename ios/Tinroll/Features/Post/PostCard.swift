@@ -367,6 +367,11 @@ struct MediaCarousel: View {
                         .accessibilityHidden(true)
                 }
             }
+            .pinchToZoom {
+                guard let item = current else { return nil }
+                if item.isVideo { return handle.player.map { .video($0) } ?? .image(item.posterURL ?? item.thumbnailURL) }
+                return .image(item.url)
+            }
             .contentShape(.rect)
             .onTapGesture(count: 2, perform: onDoubleTap)
             .onTapGesture {

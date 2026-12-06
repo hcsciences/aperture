@@ -37,6 +37,19 @@ struct PostEditTests {
         #expect(edit.changes(from: post())["display_at"] is String)
     }
 
+    @Test("reordering or dropping items sends the ids to keep, in order")
+    func media() {
+        func item(_ id: Int) -> MediaItem { MediaItem(id: id, type: "image", url: URL(string: "https://x.test/\(id)")!) }
+        var original = post()
+        original.media = [item(1), item(2), item(3)]
+        var edit = PostEdit(original)
+        #expect(edit.changes(from: original).isEmpty)
+        edit.mediaIDs = [3, 1]
+        #expect(edit.changes(from: original)["media_ids"] as? [Int] == [3, 1])
+        edit.mediaIDs = []
+        #expect(edit.changes(from: original)["media_ids"] == nil, "a post keeps at least one")
+    }
+
     @Test("clearing the caption sends an empty one")
     func clearing() {
         var edit = PostEdit(post())

@@ -93,6 +93,38 @@ defmodule ApertureWeb.RestApiTest do
     assert id == b["id"]
   end
 
+  test "editing a carousel: reorder its items, drop some, and it becomes a photo at one",
+       %{api: api} do
+    upload = fn ->
+      api |> post("/api/v1/media", %{"data" => Base.encode64(jpeg_bytes())}) |> json_response(201)
+    end
+
+    [a, b, c] = for _ <- 1..3, do: upload.()["id"]
+
+    %{"id" => id, "kind" => "carousel"} =
+      api |> post("/api/v1/posts", %{"media_ids" => [a, b, c]}) |> json_response(201)
+
+    reordered =
+      api |> patch("/api/v1/posts/#{id}", %{"media_ids" => [c, a]}) |> json_response(200)
+
+    assert Enum.map(reordered["media"], & &1["id"]) == [c, a]
+    assert reordered["kind"] == "carousel"
+    refute Aperture.Repo.get(Aperture.Media.Asset, b), "the dropped item is deleted"
+
+    one = api |> patch("/api/v1/posts/#{id}", %{"media_ids" => [a]}) |> json_response(200)
+    assert one["kind"] == "photo"
+
+    other = upload.()["id"]
+
+    for bad <- [[], [a, a], [other]] do
+      assert %{"error" => _} =
+               api |> patch("/api/v1/posts/#{id}", %{"media_ids" => bad}) |> json_response(422)
+    end
+
+    assert [%{"id" => ^a}] =
+             api |> get("/api/v1/posts/#{id}") |> json_response(200) |> Map.get("media")
+  end
+
   test "upload, then post with a backdated display date", %{api: api} do
     media =
       api |> post("/api/v1/media", %{"data" => Base.encode64(jpeg_bytes())}) |> json_response(201)

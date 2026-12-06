@@ -14,8 +14,11 @@ struct StoryStart: Identifiable {
     var index: Int
 }
 
-/// Full-screen stories: tap the right side for the next, the left for the previous, hold to
-/// pause, swipe down to close. Each photo shows for five seconds.
+/// Full-screen stories, the way Instagram plays them: a photo shows for five seconds; a video
+/// plays to its end (at most a minute) and the bar follows it, waiting while it loads. Hold to
+/// pause both; tap the right side for the next story, the left for the previous (on the first,
+/// it starts again); swipe down to close. Videos play with sound, and the speaker button turns
+/// it off for the rest of the session.
 struct StoryViewer: View {
     var start: StoryStart
 
@@ -34,11 +37,20 @@ struct StoryViewer: View {
     @State private var showingViewers: Story?
     @State private var confirmingDelete = false
     @State private var reacted: String?
+    /// When the finger went down on the story (a hold pauses; a quick tap moves).
+    @State private var pressStart: Date?
+    /// Bumped to play the current story again from the start.
+    @State private var replay = 0
+    /// The playing video's player, when the current story is a video.
+    @State private var video = VideoHandle()
     @FocusState private var replyFocused: Bool
 
     private static let reactions = ["❤️", "😂", "😮", "😢", "👏", "🔥"]
 
-    private let duration: Double = 5
+    private let photoDuration: Double = 5
+    private let longestVideo: Double = 60
+    /// Shorter than this, with the finger hardly moving, a press is a tap.
+    private let tapLimit: TimeInterval = 0.25
     private var current: Story? { stories.indices.contains(storyIndex) ? stories[storyIndex] : nil }
     private var isHighlight: Bool { if case .stories = start.source { true } else { false } }
 
@@ -87,7 +99,7 @@ struct StoryViewer: View {
         }
         .onChange(of: confirmingDelete) { _, showing in paused = showing }
         .onChange(of: storyIndex) { reacted = nil }
-        .task(id: "\(personIndex)-\(storyIndex)-\(stories.count)") { await play() }
+        .task(id: "\(personIndex)-\(storyIndex)-\(stories.count)-\(replay)") { await play() }
     }
 
     private func storyMedia(_ story: Story) -> some View {
@@ -95,22 +107,47 @@ struct StoryViewer: View {
             ZStack {
                 if let media = story.media {
                     if media.isVideo {
-                        LoopingVideoView(media: media, loops: false)
+                        LoopingVideoView(media: media, loops: false, isActive: !paused, fills: false,
+                                         handle: video, soundOn: app.storySoundOn)
+                            // A new player for each story, and for each replay.
+                            .id("\(story.id)-\(replay)")
                     } else {
                         RemoteImage(url: media.url, maxSize: max(geo.size.width, geo.size.height), contentMode: .fit)
                     }
                 }
-                HStack(spacing: 0) {
-                    Color.clear.contentShape(.rect).onTapGesture { previous() }
-                        .accessibilityLabel("Previous").accessibilityAddTraits(.isButton)
-                    Color.clear.contentShape(.rect).onTapGesture { next() }
-                        .accessibilityLabel("Next").accessibilityAddTraits(.isButton)
-                }
-                .simultaneousGesture(
-                    LongPressGesture(minimumDuration: 0.25)
-                        .onChanged { _ in paused = true }
-                        .onEnded { _ in paused = false }
-                )
+                // One surface for taps and holds. A press pauses at once; letting go resumes, and
+                // a quick one moves: the left third back, the rest forward. (A long-press gesture
+                // never "ends" after a quick tap, which left the story stuck paused.)
+                Color.clear
+                    .contentShape(.rect)
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                if pressStart == nil {
+                                    pressStart = .now
+                                    paused = true
+                                }
+                                // Dragging down pulls the story away, to close it.
+                                if value.translation.height > 12 { dragOffset = value.translation.height }
+                            }
+                            .onEnded { value in
+                                let quick = Date.now.timeIntervalSince(pressStart ?? .now) < tapLimit
+                                    && abs(value.translation.width) < 12 && abs(value.translation.height) < 12
+                                pressStart = nil
+                                paused = false
+                                if quick {
+                                    if value.location.x < geo.size.width / 3 { previous() } else { next() }
+                                } else if value.translation.height > 120 {
+                                    dismiss()
+                                } else if dragOffset != 0 {
+                                    withAnimation(.spring) { dragOffset = 0 }
+                                }
+                            }
+                    )
+                    .accessibilityElement()
+                    .accessibilityLabel("Story")
+                    .accessibilityAction(named: "Next") { next() }
+                    .accessibilityAction(named: "Previous") { previous() }
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
@@ -130,6 +167,10 @@ struct StoryViewer: View {
                     .frame(height: 2.5)
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Story \(storyIndex + 1) of \(stories.count)")
+            .accessibilityValue("\(Int(progress * 100)) percent")
+            .accessibilityIdentifier("story-progress")
             HStack(spacing: Space.s) {
                 Avatar(url: story.author.avatarURL, size: 32)
                 UsernameLabel(user: story.author)
@@ -140,6 +181,14 @@ struct StoryViewer: View {
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.75))
                 Spacer()
+                if story.media?.isVideo == true {
+                    Button { app.storySoundOn.toggle() } label: {
+                        Image(systemName: app.storySoundOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                            .font(.title3.weight(.semibold)).frame(width: 40, height: 40)
+                    }
+                    .accessibilityLabel(app.storySoundOn ? "Turn sound off" : "Turn sound on")
+                    .accessibilityIdentifier("story-sound")
+                }
                 if story.author.id == app.me?.id, !isHighlight {
                     // A button, not a menu: the story keeps playing behind an open menu and can
                     // end under it, while the confirmation pauses it.
@@ -268,14 +317,50 @@ struct StoryViewer: View {
     private func play() async {
         guard let story = current else { return }
         progress = 0
+        video.player = nil
         if !isHighlight, !story.viewerHasSeen {
             try? await app.service?.markStorySeen(story.id)
         }
+        if let media = story.media, media.isVideo, DemoImage.parse(media.url) == nil {
+            await followVideo(media)
+        } else if let media = story.media, media.isVideo {
+            // The demo's videos are drawings: give them their stated length.
+            await runTimer(min(longestVideo, Double(media.durationMs ?? 5000) / 1000))
+        } else {
+            await runTimer(photoDuration)
+        }
+    }
+
+    /// A photo: the bar fills over `length` seconds, standing still while paused.
+    private func runTimer(_ length: Double) async {
         let step = 0.05
         while progress < 1 {
             try? await Task.sleep(for: .seconds(step))
             if Task.isCancelled { return }
-            if !paused { progress = min(1, progress + step / duration) }
+            if !paused { progress = min(1, progress + step / length) }
+        }
+        next()
+    }
+
+    /// A video: the bar follows the player (still while it loads or is paused) and the story
+    /// moves on when the video ends, or after a minute.
+    private func followVideo(_ media: MediaItem) async {
+        var started = false
+        while true {
+            try? await Task.sleep(for: .seconds(0.05))
+            if Task.isCancelled { return }
+            guard let player = video.player else { continue }
+            guard let item = player.currentItem else {
+                // A queue player drops its only item when it finishes.
+                if started { break } else { continue }
+            }
+            let known = item.duration.seconds
+            let length = min(longestVideo, known.isFinite && known > 0 ? known : Double(media.durationMs ?? 0) / 1000)
+            guard length > 0 else { continue }
+            let at = player.currentTime().seconds
+            if at > 0 { started = true }
+            progress = min(1, max(0, at / length))
+            if at >= length - 0.05 || item.status == .failed { break }
         }
         next()
     }
@@ -296,7 +381,8 @@ struct StoryViewer: View {
         } else if case .users = start.source, personIndex > 0 {
             advancePerson(by: -1)
         } else {
-            progress = 0
+            // The first story: start it again.
+            replay += 1
         }
     }
 

@@ -23,6 +23,10 @@ final class AppModel {
     var engagement: [Int: Engagement] = [:]
     /// A notification was tapped: the home tab opens this (see Push.swift).
     var openRequest: PushTarget?
+    /// Story videos play with sound; turning it off holds for the rest of the session.
+    var storySoundOn = true
+    /// The photo or video being pinched, drawn above everything by `ZoomLayer`.
+    var zoom: ZoomState?
     /// Why notifications couldn't be turned on, for Settings to show.
     var pushProblem: String?
     /// Whether this person turned notifications on for this device. Kept until sign-out.

@@ -14,6 +14,7 @@ defmodule ApertureWeb.EditPostLive do
          socket
          |> assign(:page_title, "Edit post")
          |> assign(:post, post)
+         |> assign(:order, Enum.map(post.media, & &1.id))
          |> assign(:form, to_form(params_for(post), as: :post))
          |> assign(:preview_at, post.display_at)
          |> allow_upload(:cover,
@@ -56,9 +57,34 @@ defmodule ApertureWeb.EditPostLive do
      |> assign(:preview_at, parse_at(params) || socket.assigns.post.display_at)}
   end
 
+  # A carousel's items: reorder or remove them (at least one stays). Nothing changes until Save.
+  def handle_event("move_media", %{"id" => id, "by" => by}, socket) do
+    order = socket.assigns.order
+    i = Enum.find_index(order, &(to_string(&1) == id))
+    j = i && i + String.to_integer(by)
+
+    order =
+      if j && j >= 0 && j < length(order),
+        do:
+          order |> List.replace_at(i, Enum.at(order, j)) |> List.replace_at(j, Enum.at(order, i)),
+        else: order
+
+    {:noreply, assign(socket, :order, order)}
+  end
+
+  def handle_event("remove_media", %{"id" => id}, socket) do
+    order = socket.assigns.order
+
+    order =
+      if length(order) > 1, do: Enum.reject(order, &(to_string(&1) == id)), else: order
+
+    {:noreply, assign(socket, :order, order)}
+  end
+
   def handle_event("save", %{"post" => params}, socket) do
     user = socket.assigns.current_scope.user
     post = socket.assigns.post
+    order = socket.assigns.order
 
     attrs = %{
       "caption" => params["caption"],
@@ -69,8 +95,13 @@ defmodule ApertureWeb.EditPostLive do
       "comments_disabled" => params["comments_disabled"] == "true",
       "tagged_usernames" =>
         params["tagged"] |> to_string() |> String.split([",", " "], trim: true),
-      "alt_texts" => Enum.map(post.media, &(params["alt_#{&1.id}"] || ""))
+      "alt_texts" => Enum.map(order, &(params["alt_#{&1}"] || ""))
     }
+
+    attrs =
+      if order != Enum.map(post.media, & &1.id),
+        do: Map.put(attrs, "media_ids", order),
+        else: attrs
 
     attrs = if at = parse_at(params), do: Map.put(attrs, "display_at", at), else: attrs
 
@@ -140,7 +171,13 @@ defmodule ApertureWeb.EditPostLive do
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, :now, DateTime.utc_now())
+    by_id = Map.new(assigns.post.media, &{&1.id, &1})
+
+    assigns =
+      assigns
+      |> assign(:now, DateTime.utc_now())
+      |> assign(:shown, Enum.map(assigns.order, &Map.fetch!(by_id, &1)))
+      |> assign(:removed, length(assigns.post.media) - length(assigns.order))
 
     ~H"""
     <Layouts.app flash={@flash} current_scope={@current_scope} nav={@nav} mode={:narrow}>
@@ -172,13 +209,58 @@ defmodule ApertureWeb.EditPostLive do
             data-touched
           />
 
-          <div class="no-scrollbar flex gap-3 overflow-x-auto">
-            <div :for={m <- @post.media} class="w-36 shrink-0">
-              <img
-                src={Media.thumb_url(m) || ""}
-                alt=""
-                class="aspect-[3/4] w-full rounded-lg bg-sunken object-cover"
-              />
+          <div id="edit-media" class="no-scrollbar flex gap-3 overflow-x-auto">
+            <div
+              :for={{m, i} <- Enum.with_index(@shown)}
+              id={"edit-media-#{m.id}"}
+              class="w-36 shrink-0"
+            >
+              <div class="relative">
+                <img
+                  src={Media.thumb_url(m) || ""}
+                  alt=""
+                  class="aspect-[3/4] w-full rounded-lg bg-sunken object-cover transition-opacity"
+                />
+                <div
+                  :if={length(@shown) > 1}
+                  class="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between"
+                >
+                  <div class="flex gap-1">
+                    <button
+                      type="button"
+                      phx-click="move_media"
+                      phx-value-id={m.id}
+                      phx-value-by="-1"
+                      disabled={i == 0}
+                      class="grid size-7 place-items-center rounded-full bg-black/55 text-white transition hover:bg-black/75 disabled:opacity-30"
+                      aria-label="Move earlier"
+                    >
+                      <.icon name="hero-chevron-left-mini" class="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      phx-click="move_media"
+                      phx-value-id={m.id}
+                      phx-value-by="1"
+                      disabled={i == length(@shown) - 1}
+                      class="grid size-7 place-items-center rounded-full bg-black/55 text-white transition hover:bg-black/75 disabled:opacity-30"
+                      aria-label="Move later"
+                    >
+                      <.icon name="hero-chevron-right-mini" class="size-4" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    id={"remove-media-#{m.id}"}
+                    phx-click="remove_media"
+                    phx-value-id={m.id}
+                    class="grid size-7 place-items-center rounded-full bg-black/55 text-white transition hover:bg-heart"
+                    aria-label="Remove"
+                  >
+                    <.icon name="hero-trash-mini" class="size-4" />
+                  </button>
+                </div>
+              </div>
               <input
                 name={"post[alt_#{m.id}]"}
                 value={@form.params["alt_#{m.id}"]}
@@ -189,6 +271,13 @@ defmodule ApertureWeb.EditPostLive do
               />
             </div>
           </div>
+
+          <p :if={length(@post.media) > 1} class="-mt-3 text-xs text-muted">
+            {if @removed > 0,
+              do:
+                "#{@removed} #{if @removed == 1, do: "item", else: "items"} will be deleted when you save. Likes and comments stay.",
+              else: "Reorder or remove items. A post keeps at least one."}
+          </p>
 
           <div :if={@post.kind == "reel"} class="text-sm">
             <label class="font-semibold text-muted" for={@uploads.cover.ref}>Cover image</label>

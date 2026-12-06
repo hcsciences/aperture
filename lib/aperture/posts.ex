@@ -89,18 +89,20 @@ defmodule Aperture.Posts do
     old_caption = post.caption
 
     Repo.transact(fn ->
-      with {:ok, updated} <- post |> Post.update_changeset(attrs) |> Repo.update() do
+      with {:ok, removed} <- arrange_media(post, attrs["media_ids"]),
+           {:ok, updated} <- post |> Post.update_changeset(attrs) |> Repo.update() do
         if Map.has_key?(attrs, "caption"), do: sync_hashtags(updated, old_caption)
 
         if Map.has_key?(attrs, "tagged_usernames"),
           do: set_tags(updated, attrs["tagged_usernames"])
 
         if is_list(attrs["alt_texts"]), do: update_alt_texts(updated, attrs["alt_texts"])
-        {:ok, updated}
+        {:ok, {updated, removed}}
       end
     end)
     |> case do
-      {:ok, updated} ->
+      {:ok, {updated, removed}} ->
+        Enum.each(removed, &Media.delete_files/1)
         updated = get_post!(updated.id)
 
         if updated.notified_at && Map.has_key?(attrs, "caption"),
@@ -218,6 +220,60 @@ defmodule Aperture.Posts do
       asset |> Ecto.Changeset.change(changes) |> Repo.update!()
     end)
   end
+
+  # Editing a post's media: `ids` lists some of its own items, each once, in their new order.
+  # Items left out are deleted (their files once the transaction commits), and the post's kind
+  # follows what's left: one photo is a photo post, one video a reel. Likes and comments stay.
+  defp arrange_media(_post, nil), do: {:ok, []}
+
+  defp arrange_media(post, ids) when is_list(ids) do
+    media = post |> Repo.preload(:media, force: true) |> Map.get(:media)
+    by_id = Map.new(media, &{&1.id, &1})
+    ids = Enum.map(ids, &to_id/1)
+
+    cond do
+      ids == [] ->
+        {:error, "a post keeps at least one photo or video"}
+
+      Enum.uniq(ids) != ids or not Enum.all?(ids, &Map.has_key?(by_id, &1)) ->
+        {:error, "media_ids must list this post's own media, each once"}
+
+      true ->
+        kept = Enum.map(ids, &Map.fetch!(by_id, &1))
+        removed = Enum.reject(media, &(&1.id in ids))
+
+        kept
+        |> Enum.with_index()
+        |> Enum.each(fn {asset, i} ->
+          from(a in Asset, where: a.id == ^asset.id) |> Repo.update_all(set: [position: i])
+        end)
+
+        Enum.each(removed, &Repo.delete!/1)
+
+        kind =
+          case kept do
+            [%Asset{kind: "video"}] -> "reel"
+            [_] -> "photo"
+            _ -> "carousel"
+          end
+
+        from(p in Post, where: p.id == ^post.id) |> Repo.update_all(set: [kind: kind])
+        {:ok, removed}
+    end
+  end
+
+  defp arrange_media(_post, _), do: {:error, "media_ids must be a list"}
+
+  defp to_id(id) when is_integer(id), do: id
+
+  defp to_id(id) when is_binary(id) do
+    case Integer.parse(id) do
+      {n, ""} -> n
+      _ -> nil
+    end
+  end
+
+  defp to_id(_), do: nil
 
   defp update_alt_texts(post, alt_texts) do
     post

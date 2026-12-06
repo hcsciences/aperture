@@ -2,8 +2,8 @@ import ApertureKit
 import SwiftUI
 
 /// Changes one of your posts: caption, place, the date it shows (earlier backdates it, later
-/// schedules it), and whether it takes comments or shows its like count. The photos and videos
-/// stay as they are.
+/// schedules it), and whether it takes comments or shows its like count. A carousel's items can
+/// be reordered or removed (at least one stays), as on Instagram; new ones can't be added.
 struct EditPostView: View {
     var post: Post
     var onSaved: (Post) -> Void
@@ -21,6 +21,10 @@ struct EditPostView: View {
     }
 
     private var changed: Bool { !edit.changes(from: post).isEmpty }
+    private var kept: [MediaItem] {
+        edit.mediaIDs.compactMap { id in post.media.first { $0.id == id } }
+    }
+    private var removedCount: Int { post.media.count - edit.mediaIDs.count }
     private var scheduled: Bool { edit.displayAt > .now }
 
     var body: some View {
@@ -31,6 +35,10 @@ struct EditPostView: View {
                         .lineLimit(3...10)
                         .accessibilityIdentifier("edit-caption")
                     TextField("Add a place", text: $edit.location)
+                }
+
+                if post.media.count > 1 {
+                    mediaSection
                 }
 
                 Section {
@@ -61,6 +69,8 @@ struct EditPostView: View {
                 }
             }
             .readableContent(Layout.reading)
+            // `.contain` first, or this identifier hides the rows' own.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("edit-post")
             .navigationTitle("Edit post")
             .navigationBarTitleDisplayMode(.inline)
@@ -81,6 +91,58 @@ struct EditPostView: View {
                 }
             }
         }
+    }
+
+    private var mediaSection: some View {
+        Section {
+            ForEach(Array(kept.enumerated()), id: \.element.id) { index, item in
+                HStack(spacing: Space.m) {
+                    MediaItemView(item: item, maxSize: 120)
+                        .frame(width: 52, height: 52)
+                        .clipShape(.rect(cornerRadius: 6))
+                    Text("\(index + 1)")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(Palette.muted)
+                    Spacer()
+                    Button { move(index, by: -1) } label: { Image(systemName: "chevron.up") }
+                        .disabled(index == 0)
+                        .accessibilityLabel("Move earlier")
+                    Button { move(index, by: 1) } label: { Image(systemName: "chevron.down") }
+                        .disabled(index == kept.count - 1)
+                        .accessibilityLabel("Move later")
+                    Button(role: .destructive) { remove(item.id) } label: { Image(systemName: "trash") }
+                        .disabled(kept.count == 1)
+                        .accessibilityLabel("Remove")
+                        .accessibilityIdentifier("remove-media-\(item.id)")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("\(item.isVideo ? "Video" : "Photo") \(index + 1) of \(kept.count)")
+                .accessibilityIdentifier("edit-media-\(item.id)")
+            }
+            .onMove { from, to in edit.mediaIDs.move(fromOffsets: from, toOffset: to) }
+            .onDelete { offsets in
+                guard kept.count - offsets.count >= 1 else { return }
+                edit.mediaIDs.remove(atOffsets: offsets)
+            }
+        } header: {
+            SectionHeader("Photos and videos")
+        } footer: {
+            Text(removedCount > 0
+                 ? "\(removedCount == 1 ? "1 item" : "\(removedCount) items") will be deleted when you save. Likes and comments stay."
+                 : "Reorder or remove items. A post keeps at least one.")
+        }
+    }
+
+    private func move(_ index: Int, by step: Int) {
+        let to = index + step
+        guard edit.mediaIDs.indices.contains(index), edit.mediaIDs.indices.contains(to) else { return }
+        withAnimation { edit.mediaIDs.swapAt(index, to) }
+    }
+
+    private func remove(_ id: Int) {
+        guard edit.mediaIDs.count > 1 else { return }
+        withAnimation { edit.mediaIDs.removeAll { $0 == id } }
     }
 
     private func save() async {

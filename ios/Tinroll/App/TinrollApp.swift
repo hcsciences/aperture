@@ -8,6 +8,7 @@ struct TinrollApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .overlay { ZoomLayer() }
                 .environment(delegate.app)
                 .tint(Palette.action)
         }

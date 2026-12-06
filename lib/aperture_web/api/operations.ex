@@ -622,7 +622,14 @@ defmodule ApertureWeb.Api.Operations do
             items: %{type: "string"},
             description: "Replaces the tagged people."
           },
-          alt_texts: %{type: "array", items: %{type: "string"}}
+          alt_texts: %{type: "array", items: %{type: "string"}, description: "In media order."},
+          media_ids: %{
+            type: "array",
+            items: %{type: "integer"},
+            description:
+              "Reorders or trims the post's own photos and videos: list the ids to keep, in order " <>
+                "(at least one). Ones left out are deleted. New media can't be added to a post."
+          }
         },
         ["id"],
         &update_post/2

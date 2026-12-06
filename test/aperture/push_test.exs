@@ -35,8 +35,10 @@ defmodule Aperture.PushTest do
     Application.put_env(:aperture, :push_relay_url, "https://relay.test/relay/v1/push")
     Application.put_env(:aperture, :push_req_options, plug: {Req.Test, Aperture.Push})
     Application.put_env(:aperture, :push_sync, true)
+    Application.put_env(:aperture, :push_retry_delay_ms, 0)
 
     on_exit(fn ->
+      Application.delete_env(:aperture, :push_retry_delay_ms)
       Application.put_env(:aperture, :push_relay_url, nil)
       Application.delete_env(:aperture, :push_req_options)
       Application.delete_env(:aperture, :push_sync)
@@ -94,6 +96,20 @@ defmodule Aperture.PushTest do
 
     assert %{"body" => "Coffee?", "kind" => "message", "username" => "fan"} =
              sealed |> Push.decrypt(key) |> Jason.decode!()
+  end
+
+  test "a relay that times out (a machine starting) gets one retry", %{me: me, fan: fan} do
+    test = self()
+    Req.Test.expect(Aperture.Push, &Req.Test.transport_error(&1, :timeout))
+
+    Req.Test.expect(Aperture.Push, fn conn ->
+      send(test, :relayed_on_retry)
+      Req.Test.json(conn, %{ok: true})
+    end)
+
+    {:ok, _} = Posts.like_post(fan, post_fixture(me))
+    assert_receive :relayed_on_retry
+    assert [%Subscription{last_error: nil}] = Repo.all(Subscription)
   end
 
   test "Apple saying the token is gone forgets it", %{me: me, fan: fan} do

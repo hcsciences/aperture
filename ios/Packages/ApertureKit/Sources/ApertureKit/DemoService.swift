@@ -295,6 +295,15 @@ public actor DemoService: ApertureService {
         posts[i].isScheduled = edit.displayAt > now
         posts[i].commentsDisabled = edit.commentsDisabled
         posts[i].hideLikeCount = edit.hideLikeCount
+        if !edit.mediaIDs.isEmpty, edit.mediaIDs != posts[i].media.map(\.id) {
+            let byID = Dictionary(posts[i].media.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let kept = edit.mediaIDs.compactMap { byID[$0] }
+            guard !kept.isEmpty, kept.count == edit.mediaIDs.count else {
+                throw APIError.server(status: 422, code: "invalid", message: "media_ids must list this post's own media, each once")
+            }
+            posts[i].media = kept
+            posts[i].kind = kept.count > 1 ? "carousel" : (kept[0].isVideo ? "reel" : "photo")
+        }
         posts[i].editedAt = now
         return posts[i]
     }

@@ -128,9 +128,19 @@ defmodule Aperture.Push do
       thread: content["thread"]
     }
 
+    # One retry, a moment later, if the relay timed out, couldn't be reached or answered
+    # 502-504: the demo machine that hosts it stops when idle and takes a few seconds to
+    # start. (Req skips POSTs unless told; a retry may at worst show one notification twice.)
     case Req.post(
            relay_url(),
-           [json: body, retry: false, receive_timeout: 15_000] ++ req_options()
+           [
+             json: body,
+             retry: &retry?/2,
+             max_retries: 1,
+             retry_delay: Application.get_env(:aperture, :push_retry_delay_ms, 2_000),
+             retry_log_level: false,
+             receive_timeout: 15_000
+           ] ++ req_options()
          ) do
       {:ok, %{status: 200}} ->
         :ok
@@ -146,6 +156,10 @@ defmodule Aperture.Push do
         note(sub, "relay unreachable: #{Exception.message(error) |> String.slice(0, 200)}")
     end
   end
+
+  defp retry?(_request, %Req.Response{status: status}), do: status in [502, 503, 504]
+  defp retry?(_request, %Req.TransportError{}), do: true
+  defp retry?(_request, _), do: false
 
   defp note(sub, message) do
     Logger.warning("push: #{message}")
