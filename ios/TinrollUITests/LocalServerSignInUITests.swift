@@ -96,6 +96,22 @@ final class LocalServerSignInUITests: XCTestCase {
         let playsOnPage = playingOnPage.waitForExistence(timeout: 15)
         capture(app, "sign-in-5b-post-page")
         XCTAssertTrue(playsOnPage, "the video plays on the post's page")
+
+        // Editing reaches the server: hide the like count, then show it again (leaving the
+        // seed data as it was).
+        for hide in [true, false] {
+            app.buttons["post-options"].firstMatch.tap()
+            app.buttons["Edit"].firstMatch.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["edit-post"].firstMatch.waitForExistence(timeout: 5))
+            let toggle = app.switches["Hide like count"].firstMatch
+            XCTAssertEqual(toggle.value as? String, hide ? "0" : "1")
+            toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+            app.buttons["save-post"].firstMatch.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["edit-post"].firstMatch.waitForNonExistence(timeout: 10),
+                          "the server takes the edit")
+        }
+        XCTAssertTrue(app.staticTexts["· edited"].firstMatch.waitForExistence(timeout: 5))
+        capture(app, "sign-in-5c-edited")
         app.buttons["BackButton"].firstMatch.tap()
 
         // Your followers, from the server's list.

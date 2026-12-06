@@ -168,27 +168,34 @@ extension Collection {
 }
 
 /// A caption cut to `lineLimit` lines, with "more" under it when it's cut, which shows the
-/// rest (and "less" folds it again). Links in it (#tags, @people) stay tappable.
+/// rest (and "less" folds it again). Links in it (#tags, @people) stay tappable. It's cut after
+/// a whole word: a word split by the ellipsis ("pl…") would jump to the next line on opening.
 struct ExpandableCaption: View {
     var text: AttributedString
     var lineLimit: Int
     var moreColor: Color = Palette.muted
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var expanded = false
     @State private var fullHeight: CGFloat = 0
     @State private var shownHeight: CGFloat = 0
+    @State private var width: CGFloat = 0
+    /// The caption up to the last whole word that fits, with "…"; nil when it all fits.
+    @State private var trimmed: AttributedString?
 
     private var cut: Bool { fullHeight > shownHeight + 1 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(text)
+            Text(expanded ? text : (trimmed ?? text))
+                .font(.subheadline)
                 .lineLimit(expanded ? nil : lineLimit)
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
                 // The whole caption, unseen, to tell whether the shown one is cut.
                 .background(alignment: .topLeading) {
                     Text(text)
+                        .font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
                         .hidden()
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
@@ -204,5 +211,84 @@ struct ExpandableCaption: View {
                 .accessibilityLabel(expanded ? "Show less of the caption" : "Show the whole caption")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: TrimKey(text: text, width: width, typeSize: typeSize, lines: lineLimit), initial: true) { _, key in
+            trimmed = WordTrim.trimmed(key.text, width: key.width, lines: key.lines, typeSize: key.typeSize)
+        }
+    }
+
+    private struct TrimKey: Equatable {
+        var text: AttributedString
+        var width: CGFloat
+        var typeSize: DynamicTypeSize
+        var lines: Int
+    }
+}
+
+/// Finds where to cut a caption so it ends on a whole word followed by "…" within some lines,
+/// laying it out with TextKit in the caption's font (semibold where the caption sets a font:
+/// the username, and links over video).
+enum WordTrim {
+    static func trimmed(_ text: AttributedString, width: CGFloat, lines: Int, typeSize: DynamicTypeSize) -> AttributedString? {
+        guard width > 0, lines > 0 else { return nil }
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        let regular = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
+        let bold = UIFont.systemFont(ofSize: regular.pointSize, weight: .semibold)
+
+        let measured = NSMutableAttributedString()
+        for run in text.runs {
+            measured.append(NSAttributedString(
+                string: String(text[run.range].characters),
+                attributes: [.font: run.font == nil ? regular : bold]))
+        }
+        let ends = lineEnds(measured, width: width)
+        guard ends.count > lines else { return nil }
+
+        let string = measured.string as NSString
+        let spaces = CharacterSet.whitespacesAndNewlines
+        func isSpace(_ i: Int) -> Bool {
+            guard let scalar = UnicodeScalar(string.character(at: i)) else { return false }
+            return spaces.contains(scalar)
+        }
+        // Lines wrap between words, so the last line that fits ends on one. Drop words from
+        // its end until the "…" fits too.
+        var end = ends[lines - 1]
+        while end > 0 {
+            while end > 0, isSpace(end - 1) { end -= 1 }
+            guard end > 0 else { return nil }
+            let candidate = NSMutableAttributedString(attributedString: measured.attributedSubstring(from: NSRange(location: 0, length: end)))
+            candidate.append(NSAttributedString(string: "…", attributes: [.font: regular]))
+            if lineEnds(candidate, width: width).count <= lines { break }
+            // Back to the space before this word; one long word with none falls back to the
+            // ordinary cut.
+            let space = string.rangeOfCharacter(from: spaces, options: .backwards, range: NSRange(location: 0, length: end))
+            guard space.location != NSNotFound else { return nil }
+            end = space.location
+        }
+        guard end > 0 else { return nil }
+
+        let full = String(text.characters)
+        let stop = String.Index(utf16Offset: end, in: full)
+        let index = text.characters.index(text.startIndex, offsetBy: full.distance(from: full.startIndex, to: stop))
+        var result = AttributedString(text[..<index])
+        result += AttributedString("…")
+        return result
+    }
+
+    /// Where each laid-out line ends, in UTF-16 offsets.
+    private static func lineEnds(_ string: NSAttributedString, width: CGFloat) -> [Int] {
+        let storage = NSTextStorage(attributedString: string)
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        layout.ensureLayout(for: container)
+        var ends: [Int] = []
+        layout.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: layout.numberOfGlyphs)) { _, _, _, glyphs, _ in
+            ends.append(NSMaxRange(layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)))
+        }
+        return ends
     }
 }

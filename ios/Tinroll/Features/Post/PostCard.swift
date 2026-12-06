@@ -14,6 +14,10 @@ struct PostCard: View {
     @State private var page = 0
     @State private var fullScreen: FullScreenVideo?
     @Namespace private var zoom
+    @State private var editing = false
+    @State private var confirmingDelete = false
+
+    private var isMine: Bool { post.author.id == app.me?.id }
 
     /// The post with the newest like and save state, which another screen may have changed.
     private var shown: Post { app.current(post) }
@@ -43,6 +47,21 @@ struct PostCard: View {
         // A container, so the elements inside keep their own identifiers.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("post-\(post.id)")
+        .sheet(isPresented: $editing) {
+            EditPostView(post: post) { updated in
+                let moved = updated.displayAt != post.displayAt
+                post = updated
+                app.remember([updated])
+                // A new date moves it in feeds and on your profile.
+                if moved { app.contentChanged() }
+            }
+        }
+        .confirmationDialog("Delete this post?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { Task { await remove(archiving: false) } }
+                .accessibilityIdentifier("confirm-delete")
+        } message: {
+            Text("It's removed from your profile and everyone's feeds, with its likes and comments. This can't be undone.")
+        }
         .fullScreenCover(item: $fullScreen) { video in
             FullScreenVideoView(post: post, video: video) {
                 fullScreen = nil
@@ -77,12 +96,16 @@ struct PostCard: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Palette.stamp)
             }
-            ShareLink(item: post.url ?? URL(string: "about:blank")!) {
-                Image(systemName: "ellipsis").frame(width: 32, height: 32)
+            if isMine {
+                ownerMenu
+            } else {
+                ShareLink(item: post.url ?? URL(string: "about:blank")!) {
+                    Image(systemName: "ellipsis").frame(width: 32, height: 32)
+                }
+                .disabled(post.url == nil || app.isDemo)
+                .foregroundStyle(Palette.ink)
+                .accessibilityLabel("Share link")
             }
-            .disabled(post.url == nil || app.isDemo)
-            .foregroundStyle(Palette.ink)
-            .accessibilityLabel("Share link")
         }
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)
@@ -155,10 +178,46 @@ struct PostCard: View {
             } else if post.isBackdated {
                 Text("· posted \(post.createdAt.shortAge) ago")
             }
+            if post.editedAt != nil {
+                Text("· edited")
+            }
         }
         .font(.caption)
         .foregroundStyle(Palette.muted)
         .padding(.top, 2)
+    }
+
+    /// Your own post's "…": edit, archive, share, delete.
+    private var ownerMenu: some View {
+        Menu {
+            Button("Edit", systemImage: "pencil") { editing = true }
+                .accessibilityIdentifier("edit-post-action")
+            Button("Archive", systemImage: "archivebox") { Task { await remove(archiving: true) } }
+            if let url = post.url, !app.isDemo {
+                ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+            }
+            Divider()
+            Button("Delete", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                .accessibilityIdentifier("delete-post-action")
+        } label: {
+            Image(systemName: "ellipsis").frame(width: 32, height: 32)
+        }
+        .foregroundStyle(Palette.ink)
+        .accessibilityLabel("Post options")
+        .accessibilityIdentifier("post-options")
+    }
+
+    /// Archives or deletes this post, then refreshes the lists it was in, and leaves its page if
+    /// that's where you are.
+    private func remove(archiving: Bool) async {
+        guard let service = app.service else { return }
+        do {
+            if archiving { try await service.archivePost(post.id) } else { try await service.deletePost(post.id) }
+            if showsAllComments, !router.path.isEmpty { router.path.removeLast() }
+            app.contentChanged()
+        } catch {
+            app.handle(error)
+        }
     }
 
     private func toggleLike(forceOn: Bool = false) {

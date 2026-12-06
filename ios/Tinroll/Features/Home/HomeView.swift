@@ -8,11 +8,12 @@ struct HomeView: View {
     @State private var feed = PostListModel()
     @State private var tray: [StoryTrayEntry] = []
     @State private var storyStart: StoryStart?
+    @State private var addingStory = false
 
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                StoriesTray(entries: tray, me: app.me) { index in
+                StoriesTray(entries: tray, me: app.me, addStory: { addingStory = true }) { index in
                     storyStart = StoryStart(source: .users(tray.map(\.user.username)), index: index)
                 }
                 Divider().overlay(Palette.line)
@@ -88,6 +89,9 @@ struct HomeView: View {
             }
             await load()
         }
+        .sheet(isPresented: $addingStory, onDismiss: { Task { await loadTray() } }) {
+            CreateView(startAs: .story)
+        }
         .fullScreenCover(item: $storyStart, onDismiss: { Task { await loadTray() } }) { start in
             StoryViewer(start: start)
         }
@@ -113,25 +117,30 @@ struct HomeView: View {
 struct StoriesTray: View {
     var entries: [StoryTrayEntry]
     var me: UserProfile?
+    var addStory: () -> Void
     var open: (Int) -> Void
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: Space.l) {
                 if let me, !entries.contains(where: { $0.user.id == me.id }) {
-                    VStack(spacing: 6) {
-                        Avatar(url: me.avatarURL, size: 64)
-                            .overlay(alignment: .bottomTrailing) {
-                                Image(systemName: "plus.circle.fill")
-                                    .font(.title3)
-                                    .symbolRenderingMode(.multicolor)
-                                    .foregroundStyle(.white, Palette.action)
-                                    .background(Circle().fill(Palette.paper).padding(-2))
-                            }
-                        Text("Your story").font(.caption).foregroundStyle(Palette.muted)
+                    // The plus means "add one": it opens the composer set to a story.
+                    Button(action: addStory) {
+                        VStack(spacing: 6) {
+                            Avatar(url: me.avatarURL, size: 64)
+                                .overlay(alignment: .bottomTrailing) {
+                                    Image(systemName: "plus.circle.fill")
+                                        .font(.title3)
+                                        .symbolRenderingMode(.multicolor)
+                                        .foregroundStyle(.white, Palette.action)
+                                        .background(Circle().fill(Palette.paper).padding(-2))
+                                }
+                            Text("Your story").font(.caption).foregroundStyle(Palette.muted)
+                        }
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Your story. Post one from Create.")
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add to your story")
+                    .accessibilityIdentifier("add-story")
                 }
                 ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                     Button { open(index) } label: {

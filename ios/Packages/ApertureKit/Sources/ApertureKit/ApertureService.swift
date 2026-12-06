@@ -46,6 +46,12 @@ public protocol ApertureService: Sendable {
     func upload(_ data: Data, filename: String, mimeType: String) async throws -> MediaItem
     func createPost(_ draft: PostDraft) async throws -> Post
     func createStory(_ draft: StoryDraft) async throws -> Story
+    /// Changes one of your posts; only what differs from `post` is sent.
+    func updatePost(_ post: Post, _ edit: PostEdit) async throws -> Post
+    /// Takes one of your posts off your profile and out of feeds, without deleting it.
+    func archivePost(_ id: Int) async throws
+    /// Deletes one of your posts for good.
+    func deletePost(_ id: Int) async throws
 
     /// A URL the video player can open directly (a short-lived signed link).
     func playableURL(for media: MediaItem) async throws -> URL
@@ -87,6 +93,37 @@ public struct PostDraft: Sendable, Equatable {
         self.location = location
         self.displayAt = displayAt
         self.isDraft = isDraft
+    }
+}
+
+/// What can be changed on a post after sharing it. The photos and videos can't.
+public struct PostEdit: Sendable, Equatable {
+    public var caption: String
+    public var location: String
+    public var displayAt: Date
+    public var commentsDisabled: Bool
+    public var hideLikeCount: Bool
+
+    public init(_ post: Post) {
+        caption = post.caption ?? ""
+        location = post.location ?? ""
+        displayAt = post.displayAt
+        commentsDisabled = post.commentsDisabled
+        hideLikeCount = post.hideLikeCount
+    }
+
+    /// The fields that differ from `post`, as the API names them. A date within the same
+    /// second counts as unchanged, so saving a caption doesn't nudge the date.
+    public func changes(from post: Post) -> [String: Any] {
+        var fields: [String: Any] = [:]
+        if caption != (post.caption ?? "") { fields["caption"] = caption }
+        if location != (post.location ?? "") { fields["location"] = location }
+        if abs(displayAt.timeIntervalSince(post.displayAt)) >= 1 {
+            fields["display_at"] = JSONCoding.formatDate(displayAt)
+        }
+        if commentsDisabled != post.commentsDisabled { fields["comments_disabled"] = commentsDisabled }
+        if hideLikeCount != post.hideLikeCount { fields["hide_like_count"] = hideLikeCount }
+        return fields
     }
 }
 
@@ -260,6 +297,20 @@ public struct LiveService: ApertureService {
                 "display_at": draft.displayAt.map(JSONCoding.formatDate),
                 "status": draft.isDraft ? "draft" : "published",
             ]))
+    }
+
+    public func updatePost(_ post: Post, _ edit: PostEdit) async throws -> Post {
+        let fields = edit.changes(from: post)
+        if fields.isEmpty { return post }
+        return try await client.send(.json(.patch, "/posts/\(post.id)", fields))
+    }
+
+    public func archivePost(_ id: Int) async throws {
+        try await client.sendIgnoringResult(.json(.patch, "/posts/\(id)", ["status": "archived"]))
+    }
+
+    public func deletePost(_ id: Int) async throws {
+        try await client.sendIgnoringResult(APIRequest(.delete, "/posts/\(id)"))
     }
 
     public func createStory(_ draft: StoryDraft) async throws -> Story {

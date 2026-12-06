@@ -82,5 +82,5 @@ team API key). Signing, the App ID and the app record are in `docs/testflight-se
 
 - Push notifications (needs the relay on Fly.io and an APNs key); badges poll every minute and
   an open thread every 8 seconds meanwhile.
-- Editing posts, highlights, close friends, follow requests, blocking/muting, starting a new
+- Highlights, close friends, follow requests, blocking/muting, starting a new
   conversation, changing the profile photo: all on the web for now.

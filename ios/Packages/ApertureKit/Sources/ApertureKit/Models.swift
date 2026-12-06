@@ -197,6 +197,8 @@ public struct Post: Codable, Hashable, Sendable, Identifiable {
     public var isPinned: Bool
     public var url: URL?
     public var taggedUsers: [TaggedUser]?
+    /// When its author last changed it, if ever.
+    public var editedAt: Date?
 
     public init(
         id: Int, status: String = "published", kind: String = "photo", author: UserSummary,
@@ -205,7 +207,7 @@ public struct Post: Codable, Hashable, Sendable, Identifiable {
         commentsCount: Int = 0, viewsCount: Int? = nil, hideLikeCount: Bool = false,
         commentsDisabled: Bool = false, viewerHasLiked: Bool = false,
         viewerHasSaved: Bool = false, isBackdated: Bool = false, isScheduled: Bool = false,
-        isPinned: Bool = false, url: URL? = nil, taggedUsers: [TaggedUser]? = []
+        isPinned: Bool = false, url: URL? = nil, taggedUsers: [TaggedUser]? = [], editedAt: Date? = nil
     ) {
         self.id = id
         self.status = status
@@ -229,6 +231,7 @@ public struct Post: Codable, Hashable, Sendable, Identifiable {
         self.isPinned = isPinned
         self.url = url
         self.taggedUsers = taggedUsers
+        self.editedAt = editedAt
     }
 
     public var isReel: Bool { kind == "reel" }

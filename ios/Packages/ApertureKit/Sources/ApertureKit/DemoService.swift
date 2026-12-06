@@ -255,6 +255,32 @@ public actor DemoService: ApertureService {
         return item
     }
 
+    public func updatePost(_ post: Post, _ edit: PostEdit) async throws -> Post {
+        guard let i = posts.firstIndex(where: { $0.id == post.id }) else {
+            throw APIError.server(status: 404, code: "not_found", message: nil)
+        }
+        guard !edit.changes(from: posts[i]).isEmpty else { return posts[i] }
+        let now = Date.now
+        posts[i].caption = edit.caption.isEmpty ? nil : edit.caption
+        posts[i].location = edit.location.isEmpty ? nil : edit.location
+        posts[i].displayAt = edit.displayAt
+        posts[i].isBackdated = edit.displayAt < now.addingTimeInterval(-3600)
+        posts[i].isScheduled = edit.displayAt > now
+        posts[i].commentsDisabled = edit.commentsDisabled
+        posts[i].hideLikeCount = edit.hideLikeCount
+        posts[i].editedAt = now
+        return posts[i]
+    }
+
+    public func archivePost(_ id: Int) async throws {
+        guard let i = posts.firstIndex(where: { $0.id == id }) else { return }
+        posts[i].status = "archived"
+    }
+
+    public func deletePost(_ id: Int) async throws {
+        posts.removeAll { $0.id == id }
+    }
+
     public func createPost(_ draft: PostDraft) async throws -> Post {
         let media = draft.mediaIDs.compactMap { uploads[$0] }
         guard !media.isEmpty else { throw APIError.server(status: 422, code: nil, message: "Add a photo or video.") }

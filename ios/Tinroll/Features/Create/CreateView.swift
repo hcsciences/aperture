@@ -20,7 +20,7 @@ struct CreateView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
 
-    @State private var destination: Destination = .post
+    @State private var destination: Destination
     @State private var selection: [PhotosPickerItem] = []
     @State private var picked: [PickedMedia] = []
     @State private var caption = ""
@@ -32,6 +32,10 @@ struct CreateView: View {
     @State private var progress: String?
     @State private var error: String?
     @State private var posted = false
+
+    init(startAs destination: Destination = .post) {
+        _destination = State(initialValue: destination)
+    }
 
     private var maxItems: Int { destination == .post ? 10 : 1 }
     private var displayAt: Date? {
