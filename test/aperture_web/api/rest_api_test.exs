@@ -37,6 +37,62 @@ defmodule ApertureWeb.RestApiTest do
              api |> get("/api/v1/me") |> json_response(200)
   end
 
+  test "editing the profile and the avatar answer with the same account shape as GET /me",
+       %{api: api} do
+    keys = api |> get("/api/v1/me") |> json_response(200) |> Map.keys() |> Enum.sort()
+
+    edited = api |> patch("/api/v1/me", %{"bio" => "Hello"}) |> json_response(200)
+    assert edited["bio"] == "Hello"
+    assert edited |> Map.keys() |> Enum.sort() == keys
+
+    avatar =
+      api
+      |> put("/api/v1/me/avatar", %{"data" => Base.encode64(jpeg_bytes())})
+      |> json_response(200)
+
+    assert avatar["avatar_url"]
+    assert avatar |> Map.keys() |> Enum.sort() == keys
+  end
+
+  test "an agent catches up on comments: after_id, the comment's text, marking read up to an id",
+       %{api: api, user: agent} do
+    post = post_fixture(agent)
+    fan = user_fixture()
+    {:ok, first} = Aperture.Posts.add_comment(fan, post, %{"body" => "Where was this?"})
+
+    assert %{"data" => [n1]} = api |> get("/api/v1/notifications") |> json_response(200)
+    assert n1["type"] == "comment"
+    assert n1["comment"] == %{"id" => first.id, "body" => "Where was this?", "parent_id" => nil}
+    assert n1["post_id"] == post.id
+
+    {:ok, second} = Aperture.Posts.add_comment(fan, post, %{"body" => "Lovely light"})
+    {:ok, third} = Aperture.Posts.add_comment(fan, post, %{"body" => "Film?"})
+
+    # Newer than the one handled, oldest first, one page at a time.
+    assert %{"data" => [a]} =
+             api
+             |> get("/api/v1/notifications?after_id=#{n1["id"]}&limit=1")
+             |> json_response(200)
+
+    assert a["comment"]["id"] == second.id
+
+    assert %{"data" => [b]} =
+             api |> get("/api/v1/notifications?after_id=#{a["id"]}") |> json_response(200)
+
+    assert b["comment"]["id"] == third.id
+
+    # Marking read up to the second leaves the third unread.
+    assert %{"marked_read" => 2} =
+             api
+             |> post("/api/v1/notifications/read", %{"up_to_id" => a["id"]})
+             |> json_response(200)
+
+    assert %{"data" => [%{"id" => id}]} =
+             api |> get("/api/v1/notifications?unread_only=true") |> json_response(200)
+
+    assert id == b["id"]
+  end
+
   test "upload, then post with a backdated display date", %{api: api} do
     media =
       api |> post("/api/v1/media", %{"data" => Base.encode64(jpeg_bytes())}) |> json_response(201)

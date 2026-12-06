@@ -11,6 +11,27 @@ struct NotificationsView: View {
 
     var body: some View {
         List {
+            if let requests = app.me?.pendingFollowRequests, requests > 0 {
+                Button { router.push(.followRequests) } label: {
+                    HStack(spacing: Space.m) {
+                        Image(systemName: "person.badge.clock")
+                            .font(.title3)
+                            .foregroundStyle(Palette.action)
+                            .frame(width: 40, height: 40)
+                            .background(Palette.sunken, in: .circle)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Follow requests").font(.subheadline.weight(.semibold))
+                            Text(requests == 1 ? "1 person wants to follow you" : "\(requests) people want to follow you")
+                                .font(.subheadline).foregroundStyle(Palette.muted)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(Palette.muted)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("follow-requests-row")
+            }
             ForEach(items) { item in
                 Button { open(item) } label: {
                     HStack(alignment: .top, spacing: Space.m) {

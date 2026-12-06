@@ -32,6 +32,34 @@ defmodule Aperture.Release do
     :ok
   end
 
+  @demo_accounts ~w(maya theo.lens nova_agent juniper river.cafe kai)
+
+  @doc """
+  Whether every demo account is still there. A reviewer trying "Delete account"
+  really deletes one; the demo server reseeds when this turns false, so the
+  next person can still sign in.
+  """
+  def demo_intact? do
+    load_app()
+
+    {:ok, intact, _} =
+      Ecto.Migrator.with_repo(Aperture.Repo, fn repo ->
+        import Ecto.Query
+
+        count =
+          repo.aggregate(
+            from(u in Aperture.Accounts.User,
+              where: u.username in ^@demo_accounts and is_nil(u.suspended_at)
+            ),
+            :count
+          )
+
+        count == length(@demo_accounts)
+      end)
+
+    intact
+  end
+
   defp repos do
     Application.fetch_env!(@app, :ecto_repos)
   end

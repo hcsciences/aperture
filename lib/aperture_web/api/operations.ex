@@ -139,6 +139,77 @@ defmodule ApertureWeb.Api.Operations do
         [],
         &list_blocked/2
       ),
+      op(
+        "delete_account",
+        "Delete my account",
+        :delete,
+        "/me",
+        "write",
+        "Account",
+        "Permanently deletes the signed-in account: its posts, stories, messages and media. " <>
+          "Only a signed-in app can do this (not an agent token), within 15 minutes of signing in, " <>
+          "and `confirm` must be the account's username. Otherwise it fails with " <>
+          "`recent_sign_in_required`: sign in again, then retry.",
+        %{confirm: %{type: "string", description: "The account's username, typed to confirm."}},
+        ["confirm"],
+        &delete_account/2
+      ),
+      op(
+        "register_push",
+        "Turn on notifications for this device",
+        :put,
+        "/me/push",
+        "write",
+        "Account",
+        "For the signed-in Tinroll app only: registers this device's APNs token and a 32-byte " <>
+          "key (base64) the app made. Notifications are encrypted with that key before they leave " <>
+          "the server, so the push relay and Apple can't read them. Signing the device out removes it.",
+        %{
+          token: %{type: "string", description: "The APNs device token, in hex."},
+          environment: %{type: "string", enum: ["production", "sandbox"]},
+          key: %{type: "string", description: "32 random bytes, base64."}
+        },
+        ["token", "key"],
+        &register_push/2
+      ),
+      op(
+        "unregister_push",
+        "Turn off notifications for this device",
+        :delete,
+        "/me/push",
+        "write",
+        "Account",
+        "For the signed-in Tinroll app only: stops notifications to this device.",
+        %{},
+        [],
+        &unregister_push/2
+      ),
+
+      # Safety
+      op(
+        "report",
+        "Report",
+        :post,
+        "/reports",
+        "write",
+        "Safety",
+        "Reports a post, comment, story, message or account to this server's admins. The person " <>
+          "reported isn't told who reported them. Reporting the same thing again updates your report.",
+        %{
+          subject_type: %{type: "string", enum: Aperture.Moderation.Report.subject_types()},
+          subject_id: %{
+            type: "integer",
+            description: "The ID of the post, comment, story, message or account."
+          },
+          reason: %{type: "string", enum: Aperture.Moderation.Report.reasons()},
+          details: %{
+            type: "string",
+            description: "Anything that helps an admin (up to 1000 characters)."
+          }
+        },
+        ["subject_type", "subject_id", "reason"],
+        &report/2
+      ),
 
       # People
       op(
@@ -1269,8 +1340,19 @@ defmodule ApertureWeb.Api.Operations do
         "/notifications",
         "read",
         "Activity",
-        "Your notifications (likes, comments, follows, mentions, tags...), newest first.",
-        %{unread_only: %{type: "boolean"}, limit: @limit, before_id: %{type: "integer"}},
+        "Your notifications (likes, comments, replies, follows, mentions, tags...), newest first. " <>
+          "Comment, reply and mention notifications include the comment's text. To catch up on what's " <>
+          "new since you last looked, pass after_id (the last id you handled): you get newer ones oldest " <>
+          "first, so page forward with the last id of each page.",
+        %{
+          unread_only: %{type: "boolean"},
+          limit: @limit,
+          before_id: %{type: "integer", description: "Older than this id (paging back)."},
+          after_id: %{
+            type: "integer",
+            description: "Newer than this id, oldest first (catching up)."
+          }
+        },
         [],
         &list_notifications/2
       ),
@@ -1281,8 +1363,9 @@ defmodule ApertureWeb.Api.Operations do
         "/notifications/read",
         "write",
         "Activity",
-        "Marks all notifications as read.",
-        %{},
+        "Marks notifications as read: all of them, or only those up to up_to_id (the newest one you " <>
+          "handled), so anything that arrived since stays unread.",
+        %{up_to_id: %{type: "integer"}},
         [],
         &mark_notifications_read/2
       )
@@ -1494,28 +1577,32 @@ defmodule ApertureWeb.Api.Operations do
 
   ## ── Account ──────────────────────────────────────────────────────────
 
-  def get_me(ctx, _p) do
-    u = Accounts.get_user!(ctx.user.id)
+  def get_me(ctx, _p), do: {:ok, full_me(ctx, Accounts.get_user!(ctx.user.id))}
 
-    {:ok,
-     S.me(u, %{
-       posts_count: Posts.count_visible_posts(u),
-       scheduled_posts_count: Posts.count_scheduled(u),
-       pending_follow_requests: Social.pending_requests_count(u),
-       unread_notifications: Notifications.unread_count(u),
-       unread_conversations: Messaging.unread_count(u),
-       token_scopes: ctx.scope.scopes
-     })}
+  # Every endpoint that answers with "me" (get, profile edit, avatar) gives the same shape, so
+  # clients decode one type.
+  defp full_me(ctx, u) do
+    S.me(u, %{
+      posts_count: Posts.count_visible_posts(u),
+      scheduled_posts_count: Posts.count_scheduled(u),
+      pending_follow_requests: Social.pending_requests_count(u),
+      unread_notifications: Notifications.unread_count(u),
+      unread_conversations: Messaging.unread_count(u),
+      token_scopes: ctx.scope.scopes
+    })
   end
 
   def update_profile(ctx, p) do
-    with {:ok, u} <- Accounts.update_user_profile(ctx.user, p), do: {:ok, S.me(u)}
+    with {:ok, u} <- Accounts.update_user_profile(ctx.user, p), do: {:ok, full_me(ctx, u)}
   end
 
   def set_avatar(ctx, p) do
     case ingest_source(p) do
-      nil -> {:error, "provide a file, url or base64 data"}
-      source -> with {:ok, u} <- Accounts.update_user_avatar(ctx.user, source), do: {:ok, S.me(u)}
+      nil ->
+        {:error, "provide a file, url or base64 data"}
+
+      source ->
+        with {:ok, u} <- Accounts.update_user_avatar(ctx.user, source), do: {:ok, full_me(ctx, u)}
     end
   end
 
@@ -1528,33 +1615,90 @@ defmodule ApertureWeb.Api.Operations do
     end
   end
 
+  @reauth_window_seconds 15 * 60
+
+  def delete_account(%{scope: %{device: %{inserted_at: signed_in_at}}} = ctx, %{"confirm" => c}) do
+    cond do
+      DateTime.diff(DateTime.utc_now(), signed_in_at) > @reauth_window_seconds ->
+        {:error, :recent_sign_in_required}
+
+      String.downcase(String.trim(c)) != String.downcase(ctx.user.username) ->
+        {:error, "Type your username exactly to confirm."}
+
+      true ->
+        {:ok, _} = Accounts.delete_user(ctx.user)
+        {:ok, %{deleted: true}}
+    end
+  end
+
+  def delete_account(_ctx, _params),
+    do: {:error, "Only the Tinroll app or the website can delete an account, not an agent token."}
+
+  def register_push(%{scope: %{device: %{} = grant}} = ctx, params) do
+    with {:ok, key} <- Base.decode64(params["key"] || "") |> ok_or("key must be base64"),
+         {:ok, _} <-
+           Aperture.Push.subscribe(ctx.user, grant, %{
+             "token" => params["token"],
+             "environment" => params["environment"] || "production",
+             "key" => key
+           }) do
+      {:ok, %{enabled: true}}
+    end
+  end
+
+  def register_push(_ctx, _params),
+    do: {:error, "Only the Tinroll app can turn on notifications."}
+
+  def unregister_push(%{scope: %{device: %{} = grant}}, _params) do
+    Aperture.Push.unsubscribe(grant)
+    {:ok, %{enabled: false}}
+  end
+
+  def unregister_push(_ctx, _params), do: {:ok, %{enabled: false}}
+
+  defp ok_or({:ok, v}, _), do: {:ok, v}
+  defp ok_or(_, message), do: {:error, message}
+
+  def report(ctx, params) do
+    with {:ok, r} <- Aperture.Moderation.report(ctx.user, params) do
+      {:created, %{id: r.id, status: r.status}}
+    end
+  end
+
   def list_close_friends(ctx, _), do: users_json(Social.list_close_friends(ctx.user))
   def list_blocked(ctx, _), do: users_json(Social.list_blocked(ctx.user))
 
   ## ── People ───────────────────────────────────────────────────────────
 
+  # The person who blocked someone still sees their profile (to unblock it), with no posts;
+  # the person blocked sees nothing.
   def get_user(ctx, %{"username" => name}) do
-    visible_user!(ctx, name, fn u ->
-      viewer = ctx.user
-      can_view = Social.can_view_content?(viewer, u)
-      mute = Social.get_mute(viewer, u)
-
-      {:ok,
-       S.user(u, %{
-         posts_count: Posts.count_visible_posts(u),
-         can_view_content: can_view,
-         has_active_story: Stories.has_active_stories?(viewer, u),
-         highlights_count: length(Stories.list_highlights(viewer, u)),
-         relationship: %{
-           follow_status: Social.follow_status(viewer, u),
-           follows_you: viewer.id != u.id and Social.follows_you?(viewer, u),
-           blocking: Social.blocking?(viewer, u),
-           muted_posts: (mute && mute.mute_posts) || false,
-           muted_stories: (mute && mute.mute_stories) || false,
-           is_close_friend: Social.close_friend?(viewer, u)
-         }
-       })}
+    user!(name, fn u ->
+      if Social.blocking?(u, ctx.user), do: {:error, :not_found}, else: profile_json(ctx, u)
     end)
+  end
+
+  defp profile_json(ctx, u) do
+    viewer = ctx.user
+    can_view = Social.can_view_content?(viewer, u)
+    mute = Social.get_mute(viewer, u)
+
+    {:ok,
+     S.user(u, %{
+       posts_count: Posts.count_visible_posts(u),
+       can_view_content: can_view,
+       has_active_story: Stories.has_active_stories?(viewer, u),
+       highlights_count: length(Stories.list_highlights(viewer, u)),
+       relationship: %{
+         follow_status: Social.follow_status(viewer, u),
+         follows_you: viewer.id != u.id and Social.follows_you?(viewer, u),
+         blocking: Social.blocking?(viewer, u),
+         muted_posts: (mute && mute.mute_posts) || false,
+         muted_stories: (mute && mute.mute_stories) || false,
+         is_close_friend: Social.close_friend?(viewer, u),
+         is_favorite: viewer.id != u.id and Social.favorite?(viewer, u)
+       }
+     })}
   end
 
   def list_user_posts(ctx, %{"username" => name} = p) do
@@ -2257,14 +2401,15 @@ defmodule ApertureWeb.Api.Operations do
          Enum.map(
            Notifications.list_notifications(
              ctx.user,
-             opts(p, [:unread_only, :limit, :before_id])
+             opts(p, [:unread_only, :limit, :before_id, :after_id])
            ),
            &S.notification/1
          )
      }}
   end
 
-  def mark_notifications_read(ctx, _) do
-    with {:ok, n} <- Notifications.mark_all_read(ctx.user), do: {:ok, %{marked_read: n}}
+  def mark_notifications_read(ctx, p) do
+    with {:ok, n} <- Notifications.mark_all_read(ctx.user, opts(p, [:up_to_id])),
+         do: {:ok, %{marked_read: n}}
   end
 end

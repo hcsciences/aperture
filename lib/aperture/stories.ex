@@ -94,7 +94,7 @@ defmodule Aperture.Stories do
       as: :story,
       join: a in assoc(s, :user),
       as: :author,
-      where: s.display_at <= ^now and s.expires_at > ^now
+      where: s.display_at <= ^now and s.expires_at > ^now and is_nil(a.suspended_at)
   end
 
   # Close-friends stories are only visible to the owner and their close friends.

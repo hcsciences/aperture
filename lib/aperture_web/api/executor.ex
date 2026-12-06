@@ -90,6 +90,14 @@ defmodule ApertureWeb.Api.Executor do
 
   def error(:forbidden), do: {:error, 403, %{code: "forbidden", message: "You can't do that."}}
 
+  def error(:recent_sign_in_required),
+    do:
+      {:error, 403,
+       %{
+         code: "recent_sign_in_required",
+         message: "For your security, sign in again before doing this."
+       }}
+
   def error(:blocked),
     do:
       {:error, 403,

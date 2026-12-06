@@ -5,7 +5,7 @@ defmodule Aperture.Accounts.User do
   @account_types ~w(personal creator business agent)
   @reserved_usernames ~w(accounts api admin direct explore reels stories p reel create
     notifications saved developers mcp users media assets live dev settings about help
-    login logout signup register search tags locations archive studio favicon.ico llms.txt robots.txt)
+    login logout signup register search tags locations archive studio report favicon.ico llms.txt robots.txt)
 
   @derive {Jason.Encoder,
            only: [
@@ -46,6 +46,7 @@ defmodule Aperture.Accounts.User do
     field :totp_secret, Aperture.Encrypted, redact: true
     field :totp_enabled_at, :utc_datetime
     field :totp_last_used_at, :utc_datetime
+    field :suspended_at, :utc_datetime
 
     timestamps(type: :utc_datetime)
   end
@@ -55,6 +56,10 @@ defmodule Aperture.Accounts.User do
   @doc "Whether the user administers this server."
   def admin?(%__MODULE__{role: "admin"}), do: true
   def admin?(_), do: false
+
+  @doc "Whether an admin has suspended the account."
+  def suspended?(%__MODULE__{suspended_at: %DateTime{}}), do: true
+  def suspended?(_), do: false
 
   @doc "Whether two-factor sign-in is on for this user (a code app or a passkey)."
   def two_factor?(%__MODULE__{totp_enabled_at: %DateTime{}}), do: true

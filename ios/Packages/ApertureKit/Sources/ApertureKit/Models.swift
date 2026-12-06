@@ -38,11 +38,15 @@ public struct Relationship: Codable, Hashable, Sendable {
     /// "following", "requested", "none" or "self".
     public var followStatus: String
     public var followsYou: Bool
+    /// You follow them and see their posts in Favorites. Older servers leave it out.
+    public var isFavorite: Bool?
 
     public init(
         blocking: Bool = false, mutedPosts: Bool = false, mutedStories: Bool = false,
-        isCloseFriend: Bool = false, followStatus: String = "none", followsYou: Bool = false
+        isCloseFriend: Bool = false, followStatus: String = "none", followsYou: Bool = false,
+        isFavorite: Bool? = false
     ) {
+        self.isFavorite = isFavorite
         self.blocking = blocking
         self.mutedPosts = mutedPosts
         self.mutedStories = mutedStories

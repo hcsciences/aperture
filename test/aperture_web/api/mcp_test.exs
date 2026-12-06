@@ -39,7 +39,7 @@ defmodule ApertureWeb.McpTest do
       })
 
     assert result["protocolVersion"] == "2025-06-18"
-    assert result["serverInfo"]["name"] == "aperture"
+    assert result["serverInfo"]["name"] == "tinroll"
     assert result["capabilities"]["tools"]
     assert result["instructions"] =~ "display_at"
   end

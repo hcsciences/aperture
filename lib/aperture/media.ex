@@ -152,6 +152,9 @@ defmodule Aperture.Media do
       viewer && in_member_conversation?(viewer, asset.id) ->
         {:ok, "messages:read"}
 
+      Aperture.Moderation.admin_may_view_asset?(viewer, asset) ->
+        {:ok, "content:read"}
+
       true ->
         :error
     end

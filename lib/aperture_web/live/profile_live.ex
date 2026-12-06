@@ -152,6 +152,13 @@ defmodule ApertureWeb.ProfileLive do
   def handle_event("toggle_menu", _, socket),
     do: {:noreply, assign(socket, :menu_open, !socket.assigns.menu_open)}
 
+  def handle_event("menu", %{"action" => "report"}, socket) do
+    p = socket.assigns.profile
+
+    {:noreply,
+     push_navigate(socket, to: ~p"/report/user/#{p.id}?#{%{return_to: ~p"/#{p.username}"}}")}
+  end
+
   def handle_event("menu", %{"action" => action}, socket) do
     me = viewer(socket)
     p = socket.assigns.profile
@@ -302,6 +309,7 @@ defmodule ApertureWeb.ProfileLive do
                       action={if(@mute, do: "unmute", else: "mute")}
                       label={if(@mute, do: "Unmute", else: "Mute")}
                     />
+                    <.menu_item action="report" label="Report" danger />
                     <.menu_item
                       action={if(@blocking, do: "unblock", else: "block")}
                       label={if(@blocking, do: "Unblock", else: "Block")}

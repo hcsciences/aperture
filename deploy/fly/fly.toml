@@ -3,6 +3,8 @@
 #   fly deploy . --config deploy/fly/fly.toml --dockerfile deploy/fly/Dockerfile --ha=false
 # Secrets (fly secrets set): SECRET_KEY_BASE, SEED_PASSWORD (every demo account's
 # password, kept in ~/.config/tinroll/demo-login; it goes in App Review's notes).
+# This server is also the push relay (POST /relay/v1/push): APNS_KEY_P8 (the .p8 file's
+# contents) and APNS_KEY_ID. See ios/docs/push-setup.md.
 app = "tinroll-demo"
 primary_region = "sjc"
 

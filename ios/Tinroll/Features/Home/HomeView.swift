@@ -9,6 +9,8 @@ struct HomeView: View {
     @State private var tray: [StoryTrayEntry] = []
     @State private var storyStart: StoryStart?
     @State private var addingStory = false
+    /// Following (everyone) or Favorites (the accounts you starred).
+    @State private var favoritesOnly = false
 
     var body: some View {
         ScrollView {
@@ -18,12 +20,26 @@ struct HomeView: View {
                 }
                 Divider().overlay(Palette.line)
 
+                Picker("Feed", selection: $favoritesOnly) {
+                    Text("Following").tag(false)
+                    Text("Favorites").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, Space.s)
+                .accessibilityIdentifier("feed-picker")
+
                 if feed.loadedOnce, feed.posts.isEmpty {
                     if let error = feed.error {
                         StatusView(systemImage: "wifi.exclamationmark", title: "Couldn't load your feed", message: error, actionTitle: "Try again") {
                             Task { await feed.reload(app: app) }
                         }
                         .padding(.top, 60)
+                    } else if favoritesOnly {
+                        StatusView(
+                            systemImage: "star", title: "No favorites yet",
+                            message: "Add people you follow to Favorites from the … menu on their profile to see their posts here.")
+                            .padding(.top, 60)
                     } else {
                         StatusView(
                             systemImage: "photo.on.rectangle.angled", title: "Nothing here yet",
@@ -83,9 +99,12 @@ struct HomeView: View {
                 .accessibilityLabel(app.unreadConversations > 0 ? "Messages, \(app.unreadConversations) unread" : "Messages")
             }
         }
-        .task(id: app.contentVersion) {
+        .task(id: "\(app.contentVersion)-\(favoritesOnly)") {
             if let service = app.service {
-                feed.configure { cursor in try await service.feed(cursor: cursor) }
+                let favorites = favoritesOnly
+                feed.configure { cursor in
+                    favorites ? try await service.favoritesFeed(cursor: cursor) : try await service.feed(cursor: cursor)
+                }
             }
             await load()
         }

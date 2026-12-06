@@ -99,7 +99,7 @@ struct WelcomeView: View {
             .controlSize(.large)
             .disabled(working || address.trimmingCharacters(in: .whitespaces).isEmpty)
             .accessibilityIdentifier("connect")
-            Text("Tinroll works with Aperture servers. Use the address you open yours at in a browser; ask whoever runs it if you're not sure.")
+            Text("Use the address you open your Tinroll server at in a browser; ask whoever runs it if you're not sure.")
                 .font(.footnote)
                 .foregroundStyle(Palette.muted)
         }
@@ -116,7 +116,7 @@ struct WelcomeView: View {
                         .font(.headline)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Text("Aperture \(info.version)")
+                    Text("Tinroll server \(info.version)")
                         .font(.footnote)
                         .foregroundStyle(Palette.muted)
                 }
@@ -201,19 +201,10 @@ struct WelcomeView: View {
         problem = nil
         working = true
         defer { working = false }
-        let pkce = PKCE()
-        let authorize = SignIn.authorizeURL(for: info, pkce: pkce, deviceName: UIDevice.current.name)
         do {
-            // An ephemeral browser session: nothing from this sign-in stays in Safari.
-            let callback = try await webAuthenticationSession.authenticate(
-                using: authorize, callbackURLScheme: SignIn.callbackScheme,
-                preferredBrowserSession: .ephemeral)
-            let code = try SignIn.code(from: callback, expecting: pkce)
-            let credentials = try await SignIn.exchange(code: code, pkce: pkce, server: url, info: info)
-            await app.signedIn(with: credentials)
-        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
-            // Closed the sheet: nothing to say.
-        } catch SignIn.Problem.canceled {
+            if let credentials = try await BrowserSignIn.run(server: url, info: info, using: webAuthenticationSession) {
+                await app.signedIn(with: credentials)
+            }
         } catch {
             problem = error.localizedDescription
         }

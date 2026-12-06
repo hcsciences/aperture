@@ -8,11 +8,13 @@ struct SearchView: View {
     @State private var query = ""
     @State private var results: SearchResults?
     @State private var explore = PostListModel()
+    @State private var suggested: [UserSummary] = []
 
     var body: some View {
         Group {
             if query.trimmingCharacters(in: .whitespaces).isEmpty {
                 ScrollView {
+                    if !suggested.isEmpty { suggestions }
                     PostGrid(posts: explore.posts, isLast: { explore.posts.last?.id == $0.id }, onReachEnd: {
                         Task { await explore.loadMore(app: app) }
                     })
@@ -53,8 +55,31 @@ struct SearchView: View {
             if let service = app.service {
                 explore.configure { cursor in try await service.explore(cursor: cursor) }
             }
-            await explore.reload(app: app)
+            async let grid: Void = explore.reload(app: app)
+            suggested = (try? await app.service?.suggestions()) ?? []
+            await grid
         }
+    }
+
+    /// People you might follow, above Explore's grid.
+    private var suggestions: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text("Suggested for you").font(.subheadline.weight(.semibold)).padding(.horizontal, Space.l)
+            ScrollView(.horizontal) {
+                HStack(spacing: Space.m) {
+                    ForEach(suggested) { person in
+                        SuggestionCard(person: person) {
+                            withAnimation { suggested.removeAll { $0.id == person.id } }
+                        }
+                    }
+                }
+                .padding(.horizontal, Space.l)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .padding(.vertical, Space.m)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("suggestions")
     }
 
     private var resultsList: some View {
@@ -98,11 +123,14 @@ struct SearchView: View {
                 if !results.locations.isEmpty {
                     Section(heading: "Places") {
                         ForEach(results.locations) { place in
-                            LabeledContent {
-                                Text(place.postsCount == 1 ? "1 post" : "\(place.postsCount.compact) posts")
-                            } label: {
-                                Label(place.name, systemImage: "mappin.and.ellipse")
+                            Button { router.push(.location(place.name)) } label: {
+                                LabeledContent {
+                                    Text(place.postsCount == 1 ? "1 post" : "\(place.postsCount.compact) posts")
+                                } label: {
+                                    Label(place.name, systemImage: "mappin.and.ellipse")
+                                }
                             }
+                            .foregroundStyle(Palette.ink)
                         }
                     }
                 }
@@ -175,6 +203,51 @@ struct HashtagView: View {
             count = page.postsCount
         } catch {
             self.error = app.handle(error)
+        }
+    }
+}
+
+/// A person to follow: photo, name and a Follow button. `followed` runs after following.
+private struct SuggestionCard: View {
+    var person: UserSummary
+    var followed: () -> Void
+
+    @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
+    @State private var busy = false
+
+    var body: some View {
+        VStack(spacing: Space.s) {
+            Button { router.push(.profile(person.username)) } label: {
+                VStack(spacing: Space.s) {
+                    Avatar(url: person.avatarURL, size: 64)
+                    UsernameLabel(user: person).lineLimit(1)
+                    Text(person.name ?? " ").font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
+                }
+            }
+            .buttonStyle(.plain)
+            Button("Follow") { Task { await follow() } }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(busy)
+                .accessibilityIdentifier("suggest-follow-\(person.username)")
+        }
+        .frame(width: 128)
+        .padding(.vertical, Space.m)
+        .background(Palette.surface, in: .rect(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.line))
+    }
+
+    private func follow() async {
+        guard let service = app.service else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await service.setFollowing(true, username: person.username)
+            followed()
+            app.contentChanged()
+        } catch {
+            app.handle(error)
         }
     }
 }

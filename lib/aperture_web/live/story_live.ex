@@ -187,7 +187,7 @@ defmodule ApertureWeb.StoryLive do
       <.link
         navigate={~p"/"}
         class="absolute top-5 left-5 hidden text-white md:block"
-        aria-label="Aperture home"
+        aria-label="Tinroll home"
       ><Layouts.wordmark /></.link>
       <button
         type="button"

@@ -1,13 +1,16 @@
 defmodule ApertureWeb.AdminLive do
   @moduledoc """
-  Server administration, for admins only: members (roles, password reset
-  links, turning off two-step sign-in for someone locked out), invite links,
-  and server settings (sign-up mode, public viewing, required two-step sign-in).
+  Server administration, for admins only: reports waiting for review (dismiss,
+  remove the content, or suspend the account), members (roles, password reset
+  links, turning off two-step sign-in for someone locked out, suspensions),
+  invite links, and server settings (sign-up mode, public viewing, required
+  two-step sign-in).
   """
   use ApertureWeb, :live_view
 
-  alias Aperture.{Accounts, Server}
+  alias Aperture.{Accounts, Moderation, Server}
   alias Aperture.Accounts.User
+  alias Aperture.Moderation.Report
 
   @impl true
   def mount(_params, _session, socket) do
@@ -50,6 +53,13 @@ defmodule ApertureWeb.AdminLive do
     )
   end
 
+  defp load(socket, :reports) do
+    assign(socket,
+      page_title: "Reports",
+      reports: Moderation.list_open(admin(socket))
+    )
+  end
+
   defp load(socket, :invites) do
     assign(socket,
       page_title: "Invites",
@@ -87,6 +97,36 @@ defmodule ApertureWeb.AdminLive do
       _ ->
         {:noreply, put_flash(socket, :error, "That didn't work.")}
     end
+  end
+
+  defp event("resolve", %{"type" => type, "id" => id, "action" => action}, socket) do
+    message =
+      case action do
+        "dismiss" -> "Report dismissed."
+        "remove" -> "Removed."
+        "suspend" -> "Account suspended."
+      end
+
+    case Moderation.resolve(admin(socket), type, String.to_integer(id), action) do
+      :ok -> {:noreply, socket |> put_flash(:info, message) |> load(:reports)}
+      {:error, :not_found} -> {:noreply, load(socket, :reports)}
+      _ -> {:noreply, put_flash(socket, :error, "That didn't work.")}
+    end
+  end
+
+  defp event("suspend", %{"id" => id}, socket) do
+    case Accounts.suspend_user(admin(socket), Accounts.get_user!(id)) do
+      {:ok, u} ->
+        {:noreply, socket |> put_flash(:info, "@#{u.username} is suspended.") |> load(:members)}
+
+      _ ->
+        {:noreply, put_flash(socket, :error, "Admins can't be suspended. Remove admin first.")}
+    end
+  end
+
+  defp event("unsuspend", %{"id" => id}, socket) do
+    {:ok, u} = Accounts.unsuspend_user(admin(socket), Accounts.get_user!(id))
+    {:noreply, socket |> put_flash(:info, "@#{u.username} can sign in again.") |> load(:members)}
   end
 
   defp event("reset_password", %{"id" => id}, socket) do
@@ -158,6 +198,7 @@ defmodule ApertureWeb.AdminLive do
             <.link
               :for={
                 {action, label, path} <- [
+                  {:reports, "Reports", ~p"/admin/reports"},
                   {:members, "Members", ~p"/admin"},
                   {:invites, "Invites", ~p"/admin/invites"},
                   {:settings, "Settings", ~p"/admin/settings"}
@@ -173,6 +214,8 @@ defmodule ApertureWeb.AdminLive do
             >{label}</.link>
           </nav>
           <%= case @live_action do %>
+            <% :reports -> %>
+              <.reports reports={@reports} />
             <% :members -> %>
               <.members
                 users={@users}
@@ -219,6 +262,10 @@ defmodule ApertureWeb.AdminLive do
               :if={u.role == "admin"}
               class="ml-1 rounded-full bg-sunken px-2 py-0.5 text-[11px] font-semibold"
             >admin</span>
+            <span
+              :if={u.suspended_at}
+              class="ml-1 rounded-full bg-heart/10 px-2 py-0.5 text-[11px] font-semibold text-heart"
+            >suspended</span>
           </p>
           <p class="text-muted">
             {if u.totp_enabled_at || MapSet.member?(@passkey_users, u.id),
@@ -247,9 +294,153 @@ defmodule ApertureWeb.AdminLive do
             phx-value-id={u.id}
             data-confirm={"Turn off two-step sign-in for @#{u.username}? Only do this if you've confirmed it's really them."}
           >Turn off two-step</.button>
+          <.button
+            :if={u.role != "admin" and is_nil(u.suspended_at)}
+            size="sm"
+            variant="danger"
+            phx-click="suspend"
+            phx-value-id={u.id}
+            id={"suspend-#{u.id}"}
+            data-confirm={"Suspend @#{u.username}? They're signed out everywhere, can't sign in, and their profile, posts and comments are hidden until you lift it."}
+          >Suspend</.button>
+          <.button
+            :if={u.suspended_at}
+            size="sm"
+            phx-click="unsuspend"
+            phx-value-id={u.id}
+            id={"unsuspend-#{u.id}"}
+          >Lift suspension</.button>
         </div>
       </li>
     </ul>
+    """
+  end
+
+  defp reports(assigns) do
+    ~H"""
+    <p class="mb-4 text-sm text-muted">
+      Things people on this server reported. Look at each one and decide within a day: the person
+      reported never learns who reported them.
+    </p>
+    <ul id="reports" class="space-y-3">
+      <li
+        :for={item <- @reports}
+        id={"report-#{item.key}"}
+        class="rounded-xl bg-surface p-4 ring-1 ring-line"
+      >
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <p class="font-semibold">
+            {subject_label(item.subject_type)} by @{item.subject_user.username}
+          </p>
+          <p class="text-xs text-muted">
+            {length(item.reports)} {if length(item.reports) == 1, do: "report", else: "reports"}
+          </p>
+        </div>
+        <.subject_preview item={item} />
+        <ul class="mt-3 space-y-1 text-sm">
+          <li :for={r <- item.reports}>
+            <span class="font-semibold">{Report.reason_label(r.reason)}</span>
+            <span class="text-muted">
+              from {if r.reporter, do: "@" <> r.reporter.username, else: "a deleted account"}, {Calendar.strftime(
+                r.inserted_at,
+                "%b %-d, %-I:%M %p"
+              )}
+            </span>
+            <span :if={r.details} class="block text-muted">“{r.details}”</span>
+          </li>
+        </ul>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <.button
+            size="sm"
+            phx-click="resolve"
+            phx-value-type={item.subject_type}
+            phx-value-id={item.subject_id}
+            phx-value-action="dismiss"
+            id={"dismiss-#{item.key}"}
+          >Dismiss</.button>
+          <.button
+            :if={item.subject_type != "user" and item.content}
+            size="sm"
+            variant="danger"
+            phx-click="resolve"
+            phx-value-type={item.subject_type}
+            phx-value-id={item.subject_id}
+            phx-value-action="remove"
+            id={"remove-#{item.key}"}
+            data-confirm={"Delete this #{item.subject_type}? This can't be undone."}
+          >Remove {item.subject_type}</.button>
+          <.button
+            :if={item.subject_user.role != "admin"}
+            size="sm"
+            variant="danger"
+            phx-click="resolve"
+            phx-value-type={item.subject_type}
+            phx-value-id={item.subject_id}
+            phx-value-action="suspend"
+            id={"suspend-#{item.key}"}
+            data-confirm={"Suspend @#{item.subject_user.username}? They're signed out everywhere and hidden until you lift it from Members."}
+          >Suspend @{item.subject_user.username}</.button>
+        </div>
+      </li>
+      <li :if={@reports == []} class="rounded-xl px-4 py-10 text-center text-muted ring-1 ring-line">
+        Nothing to review.
+      </li>
+    </ul>
+    """
+  end
+
+  defp subject_label("user"), do: "Account"
+  defp subject_label(type), do: String.capitalize(type)
+
+  defp subject_preview(%{item: %{content: nil}} = assigns) do
+    ~H"""
+    <p class="mt-2 text-sm text-muted">Already deleted.</p>
+    <p :if={hd(@item.reports).excerpt} class="mt-1 text-sm">
+      It said: “{hd(@item.reports).excerpt}”
+    </p>
+    """
+  end
+
+  defp subject_preview(%{item: %{subject_type: "post"}} = assigns) do
+    ~H"""
+    <div class="mt-3 flex gap-3">
+      <img
+        :for={m <- Enum.take(@item.content.media, 3)}
+        src={Aperture.Media.thumb_url(m)}
+        alt=""
+        class="size-20 rounded-lg object-cover ring-1 ring-line"
+      />
+      <p class="min-w-0 flex-1 text-sm">{@item.content.caption}</p>
+    </div>
+    """
+  end
+
+  defp subject_preview(%{item: %{subject_type: "story"}} = assigns) do
+    ~H"""
+    <div class="mt-3 flex gap-3">
+      <img
+        :if={@item.content.media}
+        src={Aperture.Media.thumb_url(@item.content.media)}
+        alt=""
+        class="h-28 w-16 rounded-lg object-cover ring-1 ring-line"
+      />
+      <p class="min-w-0 flex-1 text-sm">{@item.content.caption}</p>
+    </div>
+    """
+  end
+
+  defp subject_preview(%{item: %{subject_type: "user"}} = assigns) do
+    ~H"""
+    <p class="mt-2 text-sm">
+      {@item.content.name}
+      <span :if={@item.content.bio} class="text-muted">· {@item.content.bio}</span>
+    </p>
+    """
+  end
+
+  defp subject_preview(assigns) do
+    ~H"""
+    <p class="mt-2 text-sm">“{@item.content.body}”</p>
     """
   end
 
@@ -332,7 +523,7 @@ defmodule ApertureWeb.AdminLive do
         label="Require two-step sign-in for everyone"
       />
       <p class="-mt-1 mb-4 pl-7 text-sm text-muted">
-        People without it are asked to turn it on the next time they open Aperture.
+        People without it are asked to turn it on the next time they open Tinroll.
       </p>
       <.button variant="primary">Save settings</.button>
     </.form>

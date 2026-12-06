@@ -15,7 +15,7 @@ defmodule ApertureWeb.HomeLive do
       _ ->
         {:ok,
          socket
-         |> assign(:page_title, "Aperture")
+         |> assign(:page_title, "Tinroll")
          |> assign(:explore, Posts.explore(nil, limit: 24))}
     end
   end

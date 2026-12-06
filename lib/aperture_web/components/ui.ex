@@ -484,6 +484,16 @@ defmodule ApertureWeb.UI do
       >
         <.icon name="hero-ellipsis-horizontal" class="size-5" />
       </.link>
+      <.link
+        :if={@current_user && @current_user.id != @post.user_id}
+        navigate={~p"/report/post/#{@post.id}?#{%{return_to: post_path(@post)}}"}
+        id={"report-post-#{@post.id}"}
+        class="rounded-full p-1.5 text-muted hover:bg-sunken hover:text-ink"
+        aria-label="Report post"
+        title="Report post"
+      >
+        <.icon name="hero-flag" class="size-5" />
+      </.link>
     </header>
     """
   end

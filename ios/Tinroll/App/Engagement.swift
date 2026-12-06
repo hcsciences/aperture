@@ -51,13 +51,16 @@ extension AppModel {
         }
     }
 
-    /// Saves or unsaves at once, then tells the server; undone if the server refuses.
-    func setSaved(_ saved: Bool, on post: Post) {
+    /// Saves or unsaves at once, then tells the server; undone if the server refuses. `sync:
+    /// false` only updates the screens, after something else already told the server (saving
+    /// into a collection).
+    func setSaved(_ saved: Bool, on post: Post, sync: Bool = true) {
         var state = engagement[post.id] ?? Engagement(post)
         guard state.saved != saved else { return }
         let before = state
         state.saved = saved
         engagement[post.id] = state
+        guard sync else { return }
         Task {
             do {
                 try await service?.setSaved(saved, postID: post.id)

@@ -233,10 +233,18 @@ defmodule ApertureWeb.Api.Serializer do
       post_id: n.post_id,
       comment_id: n.comment_id,
       story_id: n.story_id,
+      comment: notification_comment(loaded(n.comment)),
       read: not is_nil(n.read_at),
       created_at: iso(n.inserted_at)
     }
   end
+
+  # The comment itself, so whoever reads the notification needn't fetch it to answer it.
+  defp notification_comment(%Aperture.Posts.Comment{} = c) do
+    %{id: c.id, body: c.body, parent_id: c.parent_id}
+  end
+
+  defp notification_comment(_), do: nil
 
   defp loaded(%Ecto.Association.NotLoaded{}), do: nil
   defp loaded(other), do: other

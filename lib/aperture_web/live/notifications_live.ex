@@ -124,6 +124,11 @@ defmodule ApertureWeb.NotificationsLive do
                 )}</time>
               </p>
               <%= cond do %>
+                <% n.type == "report" -> %>
+                  <.link
+                    navigate={~p"/admin/reports"}
+                    class="rounded-full bg-sunken px-3 py-1.5 text-sm font-semibold"
+                  >Review</.link>
                 <% n.post && n.post.media != [] -> %>
                   <.link navigate={post_path(n.post)}><img
                     src={Aperture.Media.thumb_url(hd(n.post.media))}

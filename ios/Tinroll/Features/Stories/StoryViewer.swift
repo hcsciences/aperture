@@ -30,7 +30,13 @@ struct StoryViewer: View {
     @State private var reply = ""
     @State private var dragOffset: CGFloat = 0
     @State private var sentReply = false
+    @State private var reporting: ReportTarget?
+    @State private var showingViewers: Story?
+    @State private var confirmingDelete = false
+    @State private var reacted: String?
     @FocusState private var replyFocused: Bool
+
+    private static let reactions = ["❤️", "😂", "😮", "😢", "👏", "🔥"]
 
     private let duration: Double = 5
     private var current: Story? { stories.indices.contains(storyIndex) ? stories[storyIndex] : nil }
@@ -47,7 +53,7 @@ struct StoryViewer: View {
                     .overlay(alignment: .bottomTrailing) {
                         DateStampView(date: story.displayAt, height: 15)
                             .padding(.trailing, Space.l)
-                            .padding(.bottom, isHighlight || story.author.id == app.me?.id ? Space.xl : 84)
+                            .padding(.bottom, stampClearance(story))
                     }
                     // On a wide screen the story keeps its portrait shape, centered on black.
                     .portraitFrame()
@@ -64,8 +70,23 @@ struct StoryViewer: View {
                 }
         )
         .statusBarHidden()
+        // `.contain` first, or the identifier is copied onto every control inside and hides theirs.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("story-viewer")
         .task { await begin() }
+        .reportSheet($reporting) { dismiss() }
+        .onChange(of: reporting) { _, now in if now == nil { paused = false } }
+        .sheet(item: $showingViewers, onDismiss: { paused = false }) { story in
+            StoryViewersView(story: story)
+        }
+        .confirmationDialog("Delete this story?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { Task { await deleteCurrent() } }
+                .accessibilityIdentifier("confirm-delete-story")
+        } message: {
+            Text("It's removed now, and from any highlight it's in.")
+        }
+        .onChange(of: confirmingDelete) { _, showing in paused = showing }
+        .onChange(of: storyIndex) { reacted = nil }
         .task(id: "\(personIndex)-\(storyIndex)-\(stories.count)") { await play() }
     }
 
@@ -119,6 +140,27 @@ struct StoryViewer: View {
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.75))
                 Spacer()
+                if story.author.id == app.me?.id, !isHighlight {
+                    // A button, not a menu: the story keeps playing behind an open menu and can
+                    // end under it, while the confirmation pauses it.
+                    Button { confirmingDelete = true } label: {
+                        Image(systemName: "trash").font(.title3.weight(.semibold)).frame(width: 40, height: 40)
+                    }
+                    .accessibilityLabel("Delete story")
+                    .accessibilityIdentifier("delete-story-action")
+                } else if story.author.id != app.me?.id {
+                    Menu {
+                        Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) {
+                            paused = true
+                            reporting = ReportTarget(subject: .story(story.id), username: story.author.username)
+                        }
+                        .accessibilityIdentifier("report-story-action")
+                    } label: {
+                        Image(systemName: "ellipsis").font(.title3.weight(.semibold)).frame(width: 40, height: 40)
+                    }
+                    .accessibilityLabel("Story options")
+                    .accessibilityIdentifier("story-options")
+                }
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.title3.weight(.semibold)).frame(width: 40, height: 40)
                 }
@@ -141,7 +183,38 @@ struct StoryViewer: View {
                     .shadow(radius: 4)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            if !isHighlight, story.author.id == app.me?.id {
+                Button {
+                    paused = true
+                    showingViewers = story
+                } label: {
+                    Label(seenLabel(story), systemImage: "eye")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, Space.m)
+                        .frame(height: 36)
+                        .background(.black.opacity(0.35), in: .capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("story-viewers")
+            }
             if !isHighlight, story.author.id != app.me?.id {
+                HStack(spacing: Space.s) {
+                    ForEach(Self.reactions, id: \.self) { emoji in
+                        Button {
+                            react(emoji, to: story)
+                        } label: {
+                            Text(emoji)
+                                .font(.title2)
+                                .scaleEffect(reacted == emoji ? 1.3 : 1)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("React with \(emoji)")
+                    }
+                }
+                .animation(.spring(duration: 0.3, bounce: 0.5), value: reacted)
+                .sensoryFeedback(.impact(weight: .light), trigger: reacted)
                 HStack {
                     TextField("", text: $reply, prompt: Text(sentReply ? "Sent" : "Reply to \(story.author.username)…").foregroundStyle(.white.opacity(0.7)))
                         .foregroundStyle(.white)
@@ -236,6 +309,46 @@ struct StoryViewer: View {
         personIndex = target
         stories = []
         Task { await loadPerson() }
+    }
+
+    /// How far up the date stamp sits, clear of the footer: the reactions and reply field on
+    /// someone else's story, "Seen by" on your own, nothing on a highlight.
+    private func stampClearance(_ story: Story) -> CGFloat {
+        if isHighlight { return Space.xl }
+        return story.author.id == app.me?.id ? 84 : 136
+    }
+
+    private func seenLabel(_ story: Story) -> String {
+        guard let count = story.viewsCount, count > 0 else { return "No views yet" }
+        return count == 1 ? "Seen by 1" : "Seen by \(count)"
+    }
+
+    private func react(_ emoji: String, to story: Story) {
+        reacted = emoji
+        Task {
+            do {
+                try await app.service?.reactToStory(story.id, emoji: emoji)
+            } catch {
+                reacted = nil
+                app.handle(error)
+            }
+        }
+    }
+
+    private func deleteCurrent() async {
+        guard let story = current, let service = app.service else { return }
+        do {
+            try await service.deleteStory(story.id)
+            stories.removeAll { $0.id == story.id }
+            if stories.isEmpty {
+                dismiss()
+            } else {
+                storyIndex = min(storyIndex, stories.count - 1)
+            }
+            app.contentChanged()
+        } catch {
+            app.handle(error)
+        }
     }
 
     private func send(to story: Story) {

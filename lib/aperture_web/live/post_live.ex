@@ -33,7 +33,7 @@ defmodule ApertureWeb.PostLive do
 
   defp page_title(post) do
     caption = if post.caption, do: ": \"#{String.slice(post.caption, 0, 60)}\"", else: ""
-    "#{post.user.username} on Aperture#{caption}"
+    "#{post.user.username} on Tinroll#{caption}"
   end
 
   defp more_from(viewer, post) do
@@ -261,7 +261,12 @@ defmodule ApertureWeb.PostLive do
 
         <div class="flex min-h-0 flex-col md:max-h-[min(88vh,820px)]">
           <div class="relative border-b border-line">
-            <.post_header post={@post} class="px-4 py-3" />
+            <%!-- Others get the report flag in the header; the owner has the menu below. --%>
+            <.post_header
+              post={@post}
+              current_user={if(!@owner? && @current_scope, do: @current_scope.user)}
+              class="px-4 py-3"
+            />
             <button
               :if={@owner?}
               type="button"
@@ -503,6 +508,12 @@ defmodule ApertureWeb.PostLive do
             data-confirm="Delete this comment?"
             class="cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100"
           >Delete</button>
+          <.link
+            :if={@current_user && @current_user.id != @comment.user_id}
+            navigate={~p"/report/comment/#{@comment.id}?#{%{return_to: ~p"/p/#{@comment.post_id}"}}"}
+            id={"report-comment-#{@comment.id}"}
+            class="opacity-0 group-hover:opacity-100 focus:opacity-100"
+          >Report</.link>
         </p>
       </div>
       <button

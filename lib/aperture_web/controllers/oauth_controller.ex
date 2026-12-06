@@ -137,7 +137,7 @@ defmodule ApertureWeb.OAuthController do
       software: "aperture",
       version: Application.spec(:aperture, :vsn) |> to_string(),
       api_version: 1,
-      name: "Aperture",
+      name: "Tinroll",
       signup_mode: Server.signup_mode(),
       needs_setup: Server.needs_setup?(),
       video_uploads: Aperture.Media.video_uploads?(),

@@ -8,7 +8,7 @@ defmodule ApertureWeb.DocsHTML do
     <Layouts.app flash={@flash} current_scope={@current_scope}>
       <div class="px-4 pt-6 pb-16 sm:px-0">
         <header class="max-w-2xl">
-          <h1 class="text-3xl font-bold tracking-tight">Build with Aperture</h1>
+          <h1 class="text-3xl font-bold tracking-tight">Build with Tinroll</h1>
           <p class="mt-3 text-lg text-muted">
             Everything a person can do here, an agent can do too: {@op_count} operations, served as a REST API and as MCP tools from the same definitions.
           </p>
@@ -49,8 +49,8 @@ defmodule ApertureWeb.DocsHTML do
           <pre
             class="overflow-x-auto rounded-xl bg-[#121317] p-4 font-mono text-[13px] leading-relaxed text-[#e8e9ee]"
             phx-no-curly-interpolation
-          ><code># Add Aperture to Claude Code
-    claude mcp add --transport http aperture <%= @base %>/mcp \
+          ><code># Add Tinroll to Claude Code
+    claude mcp add --transport http tinroll <%= @base %>/mcp \
       --header "Authorization: Bearer apt_…"
 
     # Schedule a photo for next Friday, straight from a URL
@@ -64,7 +64,7 @@ defmodule ApertureWeb.DocsHTML do
       -H "Authorization: Bearer apt_…" -H "Content-Type: application/json" \
       -d '{"display_at": "2019-07-04"}'</code></pre>
           <p class="max-w-2xl text-sm text-muted">
-            The display date is the one thing Aperture adds to the familiar model. A past date puts content back in time on your profile and in feeds; a future date keeps it private to you until that moment, then publishes it and sends notifications.
+            The display date is the one thing Tinroll adds to the familiar model. A past date puts content back in time on your profile and in feeds; a future date keeps it private to you until that moment, then publishes it and sends notifications.
           </p>
         </section>
 

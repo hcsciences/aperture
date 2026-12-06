@@ -38,6 +38,15 @@ targets:
         # Duo open.
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: Tinroll/Tinroll.entitlements
+      configs:
+        # Debug builds get development push tokens; the server is told which (PushEnvironment).
+        Debug:
+          APS_ENVIRONMENT: development
+        Release:
+          APS_ENVIRONMENT: production
+          # Scripts/archive.sh signs manually and names each target's profile.
+          PROVISIONING_PROFILE_SPECIFIER: $(TINROLL_PROFILE)
     # An explicit Info.plist: the generated-plist route never emits the top-level
     # CFBundleIconName that App Store validation reads.
     info:
@@ -63,6 +72,35 @@ targets:
         # Only standard HTTPS through the OS. Answered here so TestFlight builds aren't held
         # for "Missing Compliance".
         ITSAppUsesNonExemptEncryption: false
+    dependencies:
+      - package: ApertureKit
+        product: ApertureKit
+      - target: TinrollNotifications
+
+  # Decrypts each push notification before it's shown (see Aperture.Push on the server and
+  # PushContent in ApertureKit). Shares a Keychain group with the app for the key.
+  TinrollNotifications:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: TinrollNotifications
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hcsciences.tinroll.notifications
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_ENTITLEMENTS: TinrollNotifications/TinrollNotifications.entitlements
+      configs:
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: $(NOTIFICATIONS_PROFILE)
+    info:
+      path: TinrollNotifications/Info.plist
+      properties:
+        CFBundleDisplayName: Tinroll Notifications
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
     dependencies:
       - package: ApertureKit
         product: ApertureKit
@@ -101,3 +139,6 @@ schemes:
         APERTURE_TEST_SERVER: $(APERTURE_TEST_SERVER)
         APERTURE_TEST_LOGIN: $(APERTURE_TEST_LOGIN)
         APERTURE_TEST_PASSWORD: $(APERTURE_TEST_PASSWORD)
+        # Its optional steps: 1 when the account has a live story / the simulator has photos.
+        APERTURE_TEST_OWN_STORY: $(APERTURE_TEST_OWN_STORY)
+        APERTURE_TEST_PHOTOS: $(APERTURE_TEST_PHOTOS)

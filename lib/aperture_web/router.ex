@@ -61,6 +61,13 @@ defmodule ApertureWeb.Router do
     post "/revoke", OAuthController, :revoke
   end
 
+  # The push relay (HC Sciences' server only; 404 elsewhere). Aperture servers
+  # post encrypted notifications here for Apple to deliver; see Aperture.Push.
+  scope "/relay/v1", ApertureWeb do
+    pipe_through :api
+    post "/push", PushRelayController, :create
+  end
+
   scope "/api/v1", ApertureWeb do
     pipe_through [:api, :api_auth]
     match :*, "/*path", ApiController, :dispatch
@@ -137,6 +144,7 @@ defmodule ApertureWeb.Router do
       live "/studio/stories", StudioLive, :stories
       live "/studio/calendar", StudioLive, :calendar
       live "/p/:id/edit", EditPostLive, :edit
+      live "/report/:type/:id", ReportLive, :new
       live "/accounts/edit", SettingsLive, :profile
       live "/accounts/privacy", SettingsLive, :privacy
       live "/accounts/close-friends", SettingsLive, :close_friends
@@ -145,6 +153,7 @@ defmodule ApertureWeb.Router do
       live "/accounts/security", UserLive.Settings, :edit
       live "/accounts/security/confirm-email/:token", UserLive.Settings, :confirm_email
       live "/admin", AdminLive, :members
+      live "/admin/reports", AdminLive, :reports
       live "/admin/invites", AdminLive, :invites
       live "/admin/settings", AdminLive, :settings
     end

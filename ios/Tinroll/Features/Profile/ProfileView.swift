@@ -14,6 +14,13 @@ struct ProfileView: View {
     @State private var storyStart: StoryStart?
     @State private var followBusy = false
     @State private var messageBusy = false
+    @State private var reporting: ReportTarget?
+    @State private var confirmingBlock = false
+    @State private var tab: ProfileTab = .posts
+    @State private var editingHighlight: HighlightEditor.Mode?
+    @State private var confirmingRemoveFollower = false
+
+    private var isBlocking: Bool { profile?.relationship?.blocking == true }
 
     private var resolvedUsername: String? { username ?? app.me?.username }
     private var isMe: Bool { resolvedUsername != nil && resolvedUsername == app.me?.username }
@@ -26,22 +33,27 @@ struct ProfileView: View {
                         header(profile) {
                             withAnimation(.snappy) { scroller.scrollTo("grid", anchor: .top) }
                         }
-                        if !highlights.isEmpty { highlightsRow }
-                        if profile.canViewContent == false {
+                        if (!highlights.isEmpty || isMe), !isBlocking { highlightsRow }
+                        if isBlocking {
+                            StatusView(
+                                systemImage: "hand.raised", title: "You blocked \(profile.username)",
+                                message: "You don't see each other's posts or stories, and they can't message you.")
+                                .padding(.top, Space.xl)
+                        } else if profile.canViewContent == false {
                             StatusView(
                                 systemImage: "lock", title: "This account is private",
                                 message: "Follow \(profile.username) to see their photos and videos.")
                                 .padding(.top, Space.xl)
                         } else {
-                            PostGrid(posts: grid.posts, isLast: { grid.posts.last?.id == $0.id }, onReachEnd: {
-                                Task { await grid.loadMore(app: app) }
-                            })
+                            VStack(spacing: 0) {
+                                tabPicker
+                                PostGrid(posts: grid.posts, isLast: { grid.posts.last?.id == $0.id }, onReachEnd: {
+                                    Task { await grid.loadMore(app: app) }
+                                })
+                            }
                             .id("grid")
                             if grid.loadedOnce, grid.posts.isEmpty {
-                                StatusView(
-                                    systemImage: "camera", title: isMe ? "Share your first photo" : "No posts yet",
-                                    message: isMe ? "Tap Create to post a photo, backdated or scheduled for any day." : nil)
-                                    .padding(.top, Space.xl)
+                                emptyGrid.padding(.top, Space.xl)
                             }
                         }
                     }
@@ -65,10 +77,50 @@ struct ProfileView: View {
         .toolbar {
             if isMe, username == nil {
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button { router.push(.saved) } label: { Image(systemName: "bookmark") }
+                        .accessibilityLabel("Saved")
+                        .accessibilityIdentifier("saved-link")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { router.push(.settings) } label: { Image(systemName: "line.3.horizontal") }
                         .accessibilityLabel("Settings")
                 }
+            } else if let profile, !isMe {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        relationshipMenu(profile)
+                        Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) {
+                            reporting = ReportTarget(subject: .user(profile.id), username: profile.username)
+                        }
+                        .accessibilityIdentifier("report-profile-action")
+                        if isBlocking {
+                            Button("Unblock", systemImage: "hand.raised.slash") {
+                                Task { await app.setBlocked(false, username: profile.username) }
+                            }
+                            .accessibilityIdentifier("unblock-action")
+                        } else {
+                            Button("Block", systemImage: "hand.raised", role: .destructive) { confirmingBlock = true }
+                                .accessibilityIdentifier("block-action")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                    .accessibilityLabel("Profile options")
+                    .accessibilityIdentifier("profile-options")
+                }
             }
+        }
+        .reportSheet($reporting)
+        .blockConfirmation(username: profile?.username ?? "", isPresented: $confirmingBlock)
+        .confirmationDialog(
+            "Remove \(profile?.username ?? "") as a follower?", isPresented: $confirmingRemoveFollower, titleVisibility: .visible
+        ) {
+            Button("Remove", role: .destructive) { Task { await removeFollower() } }
+        } message: {
+            Text("They won't be told. If your account is private, they'll need to ask again to see your posts.")
+        }
+        .sheet(item: $editingHighlight) { mode in
+            HighlightEditor(mode: mode) { Task { await load() } }
         }
         .task(id: "\(resolvedUsername ?? "")-\(app.contentVersion)") { await load() }
         .fullScreenCover(item: $storyStart) { start in
@@ -155,17 +207,45 @@ struct ProfileView: View {
     @ViewBuilder
     private func actions(_ profile: UserProfile) -> some View {
         if isMe {
-            HStack(spacing: Space.s) {
-                Button("Edit profile") { router.push(.editProfile) }
+            VStack(spacing: Space.s) {
+                HStack(spacing: Space.s) {
+                    Button("Edit profile") { router.push(.editProfile) }
+                        .buttonStyle(ProfileButtonStyle())
+                        .accessibilityIdentifier("edit-profile")
+                    Button {
+                        router.push(.studio)
+                    } label: {
+                        if let scheduled = app.me?.scheduledPostsCount, scheduled > 0 {
+                            Label("Studio · \(scheduled) scheduled", systemImage: "clock")
+                        } else {
+                            Text("Studio")
+                        }
+                    }
                     .buttonStyle(ProfileButtonStyle())
-                if let scheduled = app.me?.scheduledPostsCount, scheduled > 0 {
-                    Label("\(scheduled) scheduled", systemImage: "clock")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Palette.stamp)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityLabel("\(scheduled) scheduled posts")
+                    .accessibilityIdentifier("studio-link")
+                }
+                if let requests = app.me?.pendingFollowRequests, requests > 0 {
+                    Button { router.push(.followRequests) } label: {
+                        HStack {
+                            Image(systemName: "person.badge.clock").foregroundStyle(Palette.action)
+                            Text(requests == 1 ? "1 follow request" : "\(requests) follow requests")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Palette.muted)
+                        }
+                        .padding(.horizontal, Space.m)
+                        .frame(minHeight: 40)
+                        .background(Palette.sunken, in: .rect(cornerRadius: 10))
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("follow-requests-link")
                 }
             }
+        } else if isBlocking {
+            Button("Unblock") { Task { await app.setBlocked(false, username: profile.username) } }
+                .buttonStyle(ProfileButtonStyle(prominent: true))
+                .accessibilityIdentifier("unblock")
         } else {
             let status = profile.relationship?.followStatus ?? "none"
             HStack(spacing: Space.s) {
@@ -196,6 +276,21 @@ struct ProfileView: View {
     private var highlightsRow: some View {
         ScrollView(.horizontal) {
             HStack(spacing: Space.l) {
+                if isMe {
+                    Button { editingHighlight = .new } label: {
+                        VStack(spacing: 6) {
+                            Image(systemName: "plus")
+                                .font(.title3)
+                                .foregroundStyle(Palette.ink)
+                                .frame(width: 62, height: 62)
+                                .overlay(Circle().strokeBorder(Palette.line, lineWidth: 1))
+                            Text("New").font(.caption)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("New highlight")
+                    .accessibilityIdentifier("new-highlight")
+                }
                 ForEach(highlights) { highlight in
                     Button {
                         storyStart = StoryStart(source: .stories(highlight.stories, title: highlight.title), index: 0)
@@ -207,6 +302,14 @@ struct ProfileView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Highlight: \(highlight.title)")
+                    .contextMenu {
+                        if isMe {
+                            Button("Edit highlight", systemImage: "pencil") { editingHighlight = .edit(highlight) }
+                            Button("Delete highlight", systemImage: "trash", role: .destructive) {
+                                Task { await deleteHighlight(highlight) }
+                            }
+                        }
+                    }
                 }
             }
             .padding(.horizontal, Space.l)
@@ -220,7 +323,12 @@ struct ProfileView: View {
             let fresh = try await service.user(name)
             profile = fresh
             error = nil
-            grid.configure { cursor in try await service.posts(of: name, cursor: cursor) }
+            let tab = tab
+            grid.configure { cursor in
+                tab == .posts
+                    ? try await service.posts(of: name, cursor: cursor)
+                    : try await service.posts(of: name, tab: tab, cursor: cursor)
+            }
             if fresh.canViewContent != false {
                 async let posts: Void = grid.reload(app: app)
                 async let list = service.highlights(of: name)
@@ -230,6 +338,124 @@ struct ProfileView: View {
         } catch {
             self.error = app.handle(error)
         }
+    }
+
+    /// Posts, reels and tagged posts, as icons over the grid.
+    private var tabPicker: some View {
+        HStack(spacing: 0) {
+            ForEach(ProfileTab.allCases, id: \.self) { option in
+                Button {
+                    guard tab != option else { return }
+                    tab = option
+                    Task { await reloadGrid() }
+                } label: {
+                    Image(systemName: option.symbol)
+                        .font(.body.weight(tab == option ? .semibold : .regular))
+                        .foregroundStyle(tab == option ? Palette.ink : Palette.muted)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(tab == option ? Palette.ink : .clear).frame(height: 1)
+                        }
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.title)
+                .accessibilityAddTraits(tab == option ? .isSelected : [])
+                .accessibilityIdentifier("profile-tab-\(option.rawValue)")
+            }
+        }
+        .animation(.snappy, value: tab)
+    }
+
+    @ViewBuilder
+    private var emptyGrid: some View {
+        switch tab {
+        case .posts:
+            StatusView(
+                systemImage: "camera", title: isMe ? "Share your first photo" : "No posts yet",
+                message: isMe ? "Tap Create to post a photo, backdated or scheduled for any day." : nil)
+        case .reels:
+            StatusView(systemImage: "play.rectangle", title: "No reels yet")
+        case .tagged:
+            StatusView(
+                systemImage: "person.crop.square", title: "No tagged posts",
+                message: isMe ? "Posts you're tagged in appear here." : nil)
+        }
+    }
+
+    private func reloadGrid() async {
+        guard let service = app.service, let name = resolvedUsername else { return }
+        let tab = tab
+        grid.configure { cursor in
+            tab == .posts
+                ? try await service.posts(of: name, cursor: cursor)
+                : try await service.posts(of: name, tab: tab, cursor: cursor)
+        }
+        await grid.reload(app: app)
+    }
+
+    /// Favorite, close friend, mute and remove follower: quiet changes the other person isn't told about.
+    @ViewBuilder
+    private func relationshipMenu(_ profile: UserProfile) -> some View {
+        let relationship = profile.relationship ?? Relationship()
+        if !isBlocking {
+            if relationship.followStatus == "following" {
+                Button(
+                    relationship.isFavorite == true ? "Remove from Favorites" : "Add to Favorites",
+                    systemImage: relationship.isFavorite == true ? "star.slash" : "star"
+                ) {
+                    Task { await change { _ = try await $0.toggleFavorite(profile.username) } }
+                }
+                .accessibilityIdentifier("favorite-action")
+            }
+            Button(
+                relationship.isCloseFriend ? "Remove from Close friends" : "Add to Close friends",
+                systemImage: relationship.isCloseFriend ? "star.circle" : "star.circle.fill"
+            ) {
+                Task { await change { try await $0.setCloseFriend(!relationship.isCloseFriend, username: profile.username) } }
+            }
+            .accessibilityIdentifier("close-friend-action")
+            Menu("Mute", systemImage: "speaker.slash") {
+                Toggle("Posts", isOn: Binding(
+                    get: { relationship.mutedPosts },
+                    set: { on in Task { await mute(profile, posts: on, stories: relationship.mutedStories) } }))
+                Toggle("Stories", isOn: Binding(
+                    get: { relationship.mutedStories },
+                    set: { on in Task { await mute(profile, posts: relationship.mutedPosts, stories: on) } }))
+            }
+            .accessibilityIdentifier("mute-menu")
+            if relationship.followsYou {
+                Button("Remove follower", systemImage: "person.badge.minus") { confirmingRemoveFollower = true }
+                    .accessibilityIdentifier("remove-follower-action")
+            }
+            Divider()
+        }
+    }
+
+    private func change(_ action: (any ApertureService) async throws -> Void) async {
+        guard let service = app.service else { return }
+        do {
+            try await action(service)
+            await load()
+            app.contentChanged()
+        } catch {
+            app.handle(error)
+        }
+    }
+
+    private func mute(_ profile: UserProfile, posts: Bool, stories: Bool) async {
+        await change { service in
+            try await service.setMuted(posts || stories ? MuteOptions(posts: posts, stories: stories) : nil, username: profile.username)
+        }
+    }
+
+    private func removeFollower() async {
+        guard let profile else { return }
+        await change { try await $0.removeFollower(profile.username) }
+    }
+
+    private func deleteHighlight(_ highlight: Highlight) async {
+        await change { try await $0.deleteHighlight(highlight.id) }
     }
 
     private func openConversation(_ profile: UserProfile) async {
@@ -325,5 +551,23 @@ struct ProfileButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.7 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
             .contentShape(.rect)
+    }
+}
+
+extension ProfileTab {
+    var symbol: String {
+        switch self {
+        case .posts: "square.grid.3x3"
+        case .reels: "play.rectangle"
+        case .tagged: "person.crop.square"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .posts: "Posts"
+        case .reels: "Reels"
+        case .tagged: "Tagged"
+        }
     }
 }

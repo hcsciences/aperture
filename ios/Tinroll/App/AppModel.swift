@@ -21,6 +21,14 @@ final class AppModel {
     private(set) var contentVersion = 0
     /// Likes and saves by post ID, shared by every screen (see Engagement.swift).
     var engagement: [Int: Engagement] = [:]
+    /// A notification was tapped: the home tab opens this (see Push.swift).
+    var openRequest: PushTarget?
+    /// Why notifications couldn't be turned on, for Settings to show.
+    var pushProblem: String?
+    /// Whether this person turned notifications on for this device. Kept until sign-out.
+    var notificationsEnabled: Bool = UserDefaults.standard.bool(forKey: "notificationsEnabled") {
+        didSet { UserDefaults.standard.set(notificationsEnabled, forKey: "notificationsEnabled") }
+    }
 
     private let store: CredentialStore
 
@@ -54,6 +62,7 @@ final class AppModel {
         }
         activate(credentials)
         await refreshMe()
+        await refreshPushRegistration()
     }
 
     func signedIn(with credentials: Credentials) async {
@@ -79,6 +88,7 @@ final class AppModel {
         guard let service else { return }
         do {
             me = try await service.me()
+            updateBadge()
         } catch {
             handle(error)
         }
@@ -90,10 +100,41 @@ final class AppModel {
     }
 
     func signOut() async {
+        if notificationsEnabled { try? await service?.unregisterPush() }
         await service?.signOut()
         store.clear()
         reset(notice: nil)
     }
+
+    /// Blocks or unblocks someone, then reloads what's on screen so their posts disappear.
+    /// Returns whether it worked; errors go through `handle`.
+    @discardableResult
+    func setBlocked(_ blocked: Bool, username: String) async -> Bool {
+        guard let service else { return false }
+        do {
+            try await service.setBlocked(blocked, username: username)
+            contentChanged()
+            return true
+        } catch {
+            handle(error)
+            return false
+        }
+    }
+
+    /// A fresh sign-in replaces this phone's old one, which is signed out on the server.
+    func replaceSignIn(with credentials: Credentials) async {
+        await service?.signOut()
+        await signedIn(with: credentials)
+    }
+
+    /// After the server deleted the account: forget everything and say so.
+    func accountDeleted() {
+        store.clear()
+        reset(notice: "Your account was deleted.")
+    }
+
+    /// Bump when the community standards change, so everyone agrees to the new version.
+    static let standardsVersion = 1
 
     /// Every screen passes errors here: a revoked sign-in returns to the welcome screen; anything
     /// else is the screen's to show.
@@ -108,6 +149,8 @@ final class AppModel {
     }
 
     private func reset(notice: String?) {
+        forgetPush()
+        openRequest = nil
         service = nil
         me = nil
         server = nil

@@ -90,8 +90,18 @@
             isEnabled = "YES">
          </EnvironmentVariable>
          <EnvironmentVariable
+            key = "APERTURE_TEST_OWN_STORY"
+            value = "$(APERTURE_TEST_OWN_STORY)"
+            isEnabled = "YES">
+         </EnvironmentVariable>
+         <EnvironmentVariable
             key = "APERTURE_TEST_PASSWORD"
             value = "$(APERTURE_TEST_PASSWORD)"
+            isEnabled = "YES">
+         </EnvironmentVariable>
+         <EnvironmentVariable
+            key = "APERTURE_TEST_PHOTOS"
+            value = "$(APERTURE_TEST_PHOTOS)"
             isEnabled = "YES">
          </EnvironmentVariable>
          <EnvironmentVariable

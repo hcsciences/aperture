@@ -16,6 +16,24 @@ import Config
 #
 # Alternatively, you can use `mix phx.gen.release` to generate a `bin/server`
 # script that automatically sets the env var above.
+# Push notifications go through HC Sciences' relay, which holds the app's Apple key and
+# only ever sees encrypted notifications (see Aperture.Push). PUSH_RELAY_URL=off turns
+# push off; another URL points at a different relay.
+case System.get_env("PUSH_RELAY_URL") do
+  "off" -> config :aperture, :push_relay_url, nil
+  nil -> :ok
+  url -> config :aperture, :push_relay_url, url
+end
+
+# Only the relay itself has these: the app developer's APNs key.
+if key = System.get_env("APNS_KEY_P8") do
+  config :aperture, :apns,
+    key_p8: key,
+    key_id: System.fetch_env!("APNS_KEY_ID"),
+    team_id: System.get_env("APNS_TEAM_ID", "HRZ5TR595Y"),
+    topic: System.get_env("APNS_TOPIC", "com.hcsciences.tinroll")
+end
+
 if System.get_env("PHX_SERVER") do
   config :aperture, ApertureWeb.Endpoint, server: true
 end

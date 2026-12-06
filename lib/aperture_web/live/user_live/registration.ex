@@ -12,7 +12,7 @@ defmodule ApertureWeb.UserLive.Registration do
         <% :closed -> %>
           <h1 class="text-2xl font-extrabold tracking-tight">Sign-up is closed</h1>
           <p class="mt-2 text-sm text-muted">
-            This Aperture server isn't taking new accounts.
+            This Tinroll server isn't taking new accounts.
           </p>
         <% :invite_required -> %>
           <h1 class="text-2xl font-extrabold tracking-tight">Invite only</h1>
@@ -22,7 +22,7 @@ defmodule ApertureWeb.UserLive.Registration do
           </p>
         <% _ -> %>
           <h1 class="text-2xl font-extrabold tracking-tight">
-            {if @gate == :setup, do: "Set up Aperture", else: "Create your account"}
+            {if @gate == :setup, do: "Set up Tinroll", else: "Create your account"}
           </h1>
           <p class="mt-1 text-sm text-muted">
             <%= if @gate == :setup do %>

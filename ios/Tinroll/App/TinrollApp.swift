@@ -3,12 +3,12 @@ import SwiftUI
 
 @main
 struct TinrollApp: App {
-    @State private var app = AppModel()
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environment(app)
+                .environment(delegate.app)
                 .tint(Palette.action)
         }
     }
@@ -22,13 +22,38 @@ enum AppInfo {
         return "\(short) (\(build))"
     }
     static let sourceURL = URL(string: "https://github.com/hcsciences/aperture")!
+    static let supportURL = URL(string: "https://www.hcsciences.com/apps/tinroll")!
+    static let privacyURL = URL(string: "https://www.hcsciences.com/apps/tinroll/privacy")!
+    /// Apple's standard license agreement, which Tinroll uses as its terms of use.
+    static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
 }
 
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
+    /// The version of the community standards this person agreed to (0: none yet).
+    @AppStorage("acceptedStandardsVersion") private var acceptedStandards = 0
 
     var body: some View {
+        Group {
+            if acceptedStandards < AppModel.standardsVersion {
+                // Before anything else: everyone agrees to the standards once.
+                CommunityStandardsView(onAgree: { acceptedStandards = AppModel.standardsVersion })
+                    .transition(.opacity)
+            } else {
+                phaseView
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: acceptedStandards)
+        .task {
+            // UI tests choose: start before agreeing, or already agreed.
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-showStandards") { acceptedStandards = 0 }
+            if arguments.contains("-acceptedStandards") { acceptedStandards = AppModel.standardsVersion }
+        }
+    }
+
+    private var phaseView: some View {
         Group {
             switch app.phase {
             case .launching:
@@ -63,7 +88,7 @@ struct MainTabView: View {
     var body: some View {
         TabView(selection: tabSelection) {
             Tab("Home", systemImage: "house", value: AppTab.home) {
-                TabStack { HomeView() }
+                TabStack(opensNotifications: true) { HomeView() }
             }
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search) {
                 TabStack { SearchView() }
@@ -85,8 +110,15 @@ struct MainTabView: View {
         .sheet(isPresented: $showingCreate) {
             CreateView()
         }
+        .onChange(of: app.openRequest, initial: true) { _, target in
+            // A tapped notification opens on the home tab.
+            if target != nil {
+                showingCreate = false
+                selection = .home
+            }
+        }
         .task(id: app.phase) {
-            // Badges without push notifications yet: check every minute while open.
+            // Badges stay current while the app is open, with or without notifications.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 await app.refreshMe()

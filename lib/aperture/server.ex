@@ -87,7 +87,7 @@ defmodule Aperture.Server do
       Logger.warning("""
 
       ┌──────────────────────────────────────────────────────────────┐
-        Aperture has no accounts yet.
+        Tinroll has no accounts yet.
         Create the first one (it becomes the admin) at /accounts/signup
         with this setup code: #{setup_code()}
       └──────────────────────────────────────────────────────────────┘

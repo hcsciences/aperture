@@ -12,7 +12,7 @@ final class DemoWalkthroughUITests: XCTestCase {
     private func launch() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-demo"]
+        app.launchArguments = ["-demo", "-showStandards"]
         app.launch()
         dismissSystemPrompt()
     }
@@ -27,6 +27,13 @@ final class DemoWalkthroughUITests: XCTestCase {
 
     func testWalkthrough() throws {
         launch()
+
+        // Everyone agrees to the community standards first.
+        let agree = app.buttons["agree-standards"].firstMatch
+        XCTAssertTrue(agree.waitForExistence(timeout: 10), "the standards come first")
+        capture("00-standards")
+        agree.tap()
+
         let home = element("home")
         XCTAssertTrue(home.waitForExistence(timeout: 10), "the feed appears")
         capture("01-home")
@@ -81,6 +88,23 @@ final class DemoWalkthroughUITests: XCTestCase {
         XCTAssertTrue(element("post-detail").waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons[before].firstMatch.waitForExistence(timeout: 3), "the post's page agrees")
         capture("03-post")
+
+        // Someone else's post: report it, then decline to block.
+        app.buttons["post-options"].firstMatch.tap()
+        let reportAction = app.buttons["report-post-action"].firstMatch
+        XCTAssertTrue(reportAction.waitForExistence(timeout: 3), "others' posts offer Report")
+        reportAction.tap()
+        XCTAssertTrue(element("report-sheet").waitForExistence(timeout: 5))
+        let send = app.buttons["send-report"].firstMatch
+        XCTAssertFalse(send.isEnabled, "a reason comes first")
+        app.buttons["reason-harassment"].firstMatch.tap()
+        capture("03a-report")
+        send.tap()
+        XCTAssertTrue(element("report-sent").waitForExistence(timeout: 5), "the report is sent")
+        XCTAssertTrue(app.buttons["block-after-report"].firstMatch.exists, "and blocking is offered")
+        capture("03b-reported")
+        app.buttons["report-done"].firstMatch.tap()
+        XCTAssertTrue(element("report-sheet").waitForNonExistence(timeout: 5))
         goBack()
 
         // Activity and messages from the feed's toolbar.
@@ -154,6 +178,15 @@ final class DemoWalkthroughUITests: XCTestCase {
         XCTAssertTrue(element("thread").waitForExistence(timeout: 5), "Message opens the conversation")
         goBack()
         XCTAssertTrue(follow.waitForExistence(timeout: 5))
+
+        // Block them from their profile: their posts go, and Unblock takes Follow's place.
+        app.buttons["profile-options"].firstMatch.tap()
+        app.buttons["block-action"].firstMatch.tap()
+        let confirmBlock = app.buttons["confirm-block"].firstMatch
+        XCTAssertTrue(confirmBlock.waitForExistence(timeout: 3), "blocking asks first")
+        confirmBlock.tap()
+        XCTAssertTrue(app.buttons["unblock"].firstMatch.waitForExistence(timeout: 5), "the profile shows they're blocked")
+        capture("10c2-blocked")
         goBack()
         XCTAssertTrue(element("people-followers").waitForExistence(timeout: 5))
         goBack()
@@ -192,6 +225,31 @@ final class DemoWalkthroughUITests: XCTestCase {
         app.buttons["Settings"].firstMatch.tap()
         XCTAssertTrue(element("settings").waitForExistence(timeout: 5))
         capture("11-settings")
+
+        // Blocked accounts lists them, with Unblock.
+        app.buttons["blocked-accounts-link"].firstMatch.tap()
+        let unblockTheo = app.buttons["unblock-theo.lens"].firstMatch
+        XCTAssertTrue(unblockTheo.waitForExistence(timeout: 5), "the blocked account is listed")
+        capture("11a-blocked")
+        unblockTheo.tap()
+        XCTAssertTrue(unblockTheo.waitForNonExistence(timeout: 5), "and unblocking removes it")
+        goBack()
+
+        // Deleting the account asks for the username first.
+        let deleteLink = app.buttons["delete-account-link"].firstMatch
+        if !deleteLink.isHittable { element("settings").swipeUp() }
+        deleteLink.tap()
+        XCTAssertTrue(element("delete-account").waitForExistence(timeout: 5))
+        let confirmDelete = app.buttons["delete-account-confirm"].firstMatch
+        XCTAssertFalse(confirmDelete.isEnabled, "not until the username is typed")
+        let usernameField = app.textFields["delete-confirm-field"].firstMatch
+        usernameField.tap()
+        usernameField.typeText("maya")
+        XCTAssertTrue(confirmDelete.isEnabled, "the username unlocks it")
+        capture("11b-delete-account")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(element("delete-account").waitForNonExistence(timeout: 5))
+        if !app.buttons["sign-out"].firstMatch.isHittable { element("settings").swipeDown() }
 
         // Leaving the demo returns to the welcome screen.
         element("sign-out").tap()

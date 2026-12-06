@@ -36,7 +36,7 @@ defmodule ApertureWeb.Layouts do
       <.rail user={@user} nav={@nav} active={@active} />
 
       <header class="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-paper/90 px-4 backdrop-blur md:hidden">
-        <.link navigate={~p"/"} aria-label="Aperture home"><.wordmark /></.link>
+        <.link navigate={~p"/"} aria-label="Tinroll home"><.wordmark /></.link>
         <div class="flex items-center gap-1">
           <%= if @user do %>
             <.link
@@ -138,7 +138,7 @@ defmodule ApertureWeb.Layouts do
       aria-label="Main"
       class="fixed inset-y-0 left-0 z-40 hidden w-[76px] flex-col border-r border-line bg-paper px-3 pt-6 pb-5 md:flex xl:w-[244px]"
     >
-      <.link navigate={~p"/"} class="mb-6 flex h-12 items-center px-3" aria-label="Aperture home">
+      <.link navigate={~p"/"} class="mb-6 flex h-12 items-center px-3" aria-label="Tinroll home">
         <span class="xl:hidden"><.aperture_mark class="size-7" /></span>
         <span class="hidden xl:block"><.wordmark /></span>
       </.link>
@@ -335,7 +335,7 @@ defmodule ApertureWeb.Layouts do
     ~H"""
     <span class="flex items-center gap-2">
       <.aperture_mark class="size-6" />
-      <span class="text-[22px] font-extrabold tracking-[-0.04em]">aperture</span>
+      <span class="text-[22px] font-extrabold tracking-[-0.04em]">tinroll</span>
     </span>
     """
   end

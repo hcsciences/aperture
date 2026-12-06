@@ -250,6 +250,7 @@ defmodule Aperture.Messaging do
                 )
               end
 
+              Aperture.Push.message(msg, convo.users)
               {:ok, msg}
 
             error ->

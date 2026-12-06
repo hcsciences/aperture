@@ -16,7 +16,7 @@ public enum ServerAddress {
             case .empty: "Enter your server's address."
             case .invalid: "That doesn't look like a web address."
             case .insecure:
-                "Use an https:// address. Aperture sends your sign-in with every request, so it only talks to servers over HTTPS."
+                "Use an https:// address. Tinroll sends your sign-in with every request, so it only talks to servers over HTTPS."
             }
         }
     }

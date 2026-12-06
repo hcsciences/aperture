@@ -10,39 +10,69 @@
 		02E1B2CCCF27EF44912813A1 /* TinrollApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21A114D466B57713E4850CC3 /* TinrollApp.swift */; };
 		0922ECBE7B056C9702E77797 /* LoopingVideoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB1DD29697797B3585BDE650 /* LoopingVideoView.swift */; };
 		12E495278982E416CCF8D58F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 3B132BB2630EF4BC5A2A0AA3 /* PrivacyInfo.xcprivacy */; };
+		1D5DDABFCB0E67CBB2BAC6C1 /* CommunityStandardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F4A98824799FDA9EED45C5B /* CommunityStandardsView.swift */; };
 		206AF8242533CCF0FE16BEAB /* FullScreenVideoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC9F57CA99B5F4C1C85AE3F /* FullScreenVideoView.swift */; };
+		24981537DA981847040D2409 /* PeoplePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37D1DFC1C2569C8FB73022D3 /* PeoplePicker.swift */; };
+		2B9F08E8A50D1C64D04F7B58 /* BrowserSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B2422B26961634C1AE61BB8 /* BrowserSignIn.swift */; };
 		2CC6B98CC806E570B1E49414 /* CreateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DD60C227ADBC1D242D99551 /* CreateView.swift */; };
+		31A3E0F3477C311EA92EA067 /* DeleteAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 032E542D9CD509F6B7E91F42 /* DeleteAccountView.swift */; };
+		32E12A7DE0840DCAADFCDE32 /* CollectionPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = E34BEA954D6955275E837A07 /* CollectionPicker.swift */; };
 		3A59F902BE76F004483C4E7D /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7646C6AE5FEBBE445367235B /* ProfileView.swift */; };
 		3B20503E3FB1B9C9A7C15079 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = F97F863ECD3ECF8BBD7D4F07 /* Components.swift */; };
 		4595754CD341F62999B03D7E /* Layout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81D543A4520A3CC05053406C /* Layout.swift */; };
+		479B2468DD3F4E94E8F18BA2 /* LocationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23F3D7090A140C50955E89B6 /* LocationView.swift */; };
 		4D93AC65246787BA56FA6A9D /* LocalServerSignInUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 434851CC015CA333C1617D3A /* LocalServerSignInUITests.swift */; };
 		4E95357E1FD9AED11FB916C8 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B54D431B2A35A361496ACA /* SettingsView.swift */; };
 		5484F2454474C19A24645406 /* ApertureKit in Frameworks */ = {isa = PBXBuildFile; productRef = 270503BC2651D2C9E97B2152 /* ApertureKit */; };
+		548B3663BE5DCDCFC000D701 /* CloseFriendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C418DBD85112245312EFEAC /* CloseFriendsView.swift */; };
+		5860F11B76C7A124E2432BA2 /* StoryViewersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAD492005201C7A59E939A88 /* StoryViewersView.swift */; };
+		5AE569F2CF6BDC6135161036 /* NewConversationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF6BA68D11DFE5D22AA0320 /* NewConversationView.swift */; };
 		5F7850C2CE10CE09083FFA06 /* PeopleListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3286E4D8E2F0EA03F1F8CD0F /* PeopleListView.swift */; };
 		69798162EBCCC90FB389CB22 /* StoryViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A14F0B7A226F396996C29B3 /* StoryViewer.swift */; };
 		6D90170D2AD378A063A1F21D /* PostListModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14E2F24756FB2C456054F846 /* PostListModel.swift */; };
+		72D16021D1B32C885E849A64 /* FollowRequestsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 037E312AF2E56BD695C16F2F /* FollowRequestsView.swift */; };
+		77B82B69984297ACAA15934A /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3859A56A9DA5FF47198619B /* ReportView.swift */; };
 		784383DA1868C7456598E707 /* Engagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 597E84FF9D650762F070F85C /* Engagement.swift */; };
+		7B97B2FF8718474B7087BDB1 /* LikersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3DCD05E18F6D6F453AE58B /* LikersView.swift */; };
 		815E0B2BF083684ACA1F6629 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1E2F712EB3CD8624768A88A /* Theme.swift */; };
 		8CA37CE05775E23359FC4AA4 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = D7FE257DCF6076CA693664D0 /* AppIcon.icon */; };
+		911DD3D0E404D073BBF514B9 /* ApertureKit in Frameworks */ = {isa = PBXBuildFile; productRef = 000701EC59216C668D493C10 /* ApertureKit */; };
+		93123C095A181D55A1FCF338 /* Push.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30074223B4F5F3F1044D45A8 /* Push.swift */; };
+		93D4EF652FBCB7CDD2EF35E9 /* StudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16D3AB0B3FD8EB8312462F23 /* StudioView.swift */; };
 		A2FAAB0EC68882B22A79688F /* PostDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7952C6E2469080170395F2E2 /* PostDetailView.swift */; };
 		A4E86C211E286C784B5FC86F /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85C520E71A8D005AFDDE25B9 /* WelcomeView.swift */; };
 		A9C92A8412696609942604C0 /* EditPostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97D34ADEC2257CA49EFB87C0 /* EditPostView.swift */; };
+		AA2FF499A6CDC69E9DFE1026 /* DemoMoreUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEABBACD7FB362C19B9E908F /* DemoMoreUITests.swift */; };
 		ADA1508697F4FA628A35CDF0 /* DemoWalkthroughUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E31D1EF892385D3FB4D3758 /* DemoWalkthroughUITests.swift */; };
 		AFD512CE6C96C0F5BA203044 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC695173B6E9F512CB2FC40B /* AppModel.swift */; };
+		B1855A8BFD4534E239CB6C5D /* BlockedAccountsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 373C304EE2BFA7915759031E /* BlockedAccountsView.swift */; };
 		B5AD230EEE3B7F14E50EDD0B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CBFB84F7B77BB662202C540D /* Assets.xcassets */; };
 		B60C67D58ED7AE66038C6DF3 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BD012CA2EE813EF9D3824AD /* HomeView.swift */; };
+		B7A77161CFB42FC182045941 /* HighlightEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74D637A5552CA9A5D050021B /* HighlightEditor.swift */; };
 		BE082ED46B354325AEA6F305 /* ImagePipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95F10C89618952F7DDE2D25D /* ImagePipeline.swift */; };
 		C7DF2639E608E32395BE9B14 /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0558FBD97E2A3527711274AC /* InboxView.swift */; };
 		C7E7A1EE0BBAE8DA83963050 /* Routes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 820698FF4CEA43022DA926BA /* Routes.swift */; };
+		CA0E2D697512F7CCF2BF98DC /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 738E8117C386E9FA960AFAEF /* NotificationService.swift */; };
+		D16443E8A15772DA1D4AE62F /* SendPostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19CCCA7E187C91F4E523927 /* SendPostView.swift */; };
 		D24F1EFE863E3329AAE7889D /* NotificationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 514095C88268EE96E35B5D49 /* NotificationsView.swift */; };
 		D2723351140938E85FDD77A0 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E251AEBD92B97CC43ECF8C19 /* SearchView.swift */; };
+		DB6DF837AD232322D7D7D4AD /* SavedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B74C444852A0D9CEF30DE37 /* SavedView.swift */; };
 		E26F00F1D67D790C42FD960D /* PostCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A0B3372D3A466571E07AA9 /* PostCard.swift */; };
 		E6CB8E20A0585699CF4332B4 /* ReelsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40A664C8E8B393F4BAA69F5B /* ReelsView.swift */; };
 		E8CABCC78A33811FC2350469 /* EditProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 613166A8161CE4F8C929D1F3 /* EditProfileView.swift */; };
+		F295583AD0CB1EAC537073D4 /* TinrollNotifications.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BD68093C74992881FBE65115 /* TinrollNotifications.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F37E063D940BCFB87F2B19D4 /* DateStampView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69E27B0994A9BC1CB318BCC4 /* DateStampView.swift */; };
+		FA9D110820FF57F567AED06E /* PersonRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F05691CC3BF219295FF1A436 /* PersonRow.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		25D48900E4D63E39088CD066 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B41470231BD26B61BF34D56E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 31CE19445CA442D7FFAA9BFF;
+			remoteInfo = TinrollNotifications;
+		};
 		29E94A578F0824675CCB6736 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = B41470231BD26B61BF34D56E /* Project object */;
@@ -52,24 +82,52 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		7E0CC82A05AB0C7BE59FA605 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				F295583AD0CB1EAC537073D4 /* TinrollNotifications.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		032E542D9CD509F6B7E91F42 /* DeleteAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteAccountView.swift; sourceTree = "<group>"; };
+		037E312AF2E56BD695C16F2F /* FollowRequestsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FollowRequestsView.swift; sourceTree = "<group>"; };
 		0558FBD97E2A3527711274AC /* InboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxView.swift; sourceTree = "<group>"; };
 		0A20FB9791DFC5861BDEEAFF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		0DD60C227ADBC1D242D99551 /* CreateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateView.swift; sourceTree = "<group>"; };
 		14E2F24756FB2C456054F846 /* PostListModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostListModel.swift; sourceTree = "<group>"; };
+		16D3AB0B3FD8EB8312462F23 /* StudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioView.swift; sourceTree = "<group>"; };
 		16D481B0143035AC0CB7F645 /* Tinroll.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Tinroll.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1B74C444852A0D9CEF30DE37 /* SavedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedView.swift; sourceTree = "<group>"; };
 		1E31D1EF892385D3FB4D3758 /* DemoWalkthroughUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoWalkthroughUITests.swift; sourceTree = "<group>"; };
+		206C62072BAD17C801526399 /* Tinroll.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Tinroll.entitlements; sourceTree = "<group>"; };
 		21A114D466B57713E4850CC3 /* TinrollApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TinrollApp.swift; sourceTree = "<group>"; };
+		23F3D7090A140C50955E89B6 /* LocationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationView.swift; sourceTree = "<group>"; };
+		30074223B4F5F3F1044D45A8 /* Push.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Push.swift; sourceTree = "<group>"; };
 		3286E4D8E2F0EA03F1F8CD0F /* PeopleListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleListView.swift; sourceTree = "<group>"; };
+		35CD83766895527581B7972F /* TinrollNotifications.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TinrollNotifications.entitlements; sourceTree = "<group>"; };
+		373C304EE2BFA7915759031E /* BlockedAccountsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockedAccountsView.swift; sourceTree = "<group>"; };
+		37D1DFC1C2569C8FB73022D3 /* PeoplePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeoplePicker.swift; sourceTree = "<group>"; };
 		390F3E58BED47B099E376C4C /* ApertureKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ApertureKit; path = Packages/ApertureKit; sourceTree = SOURCE_ROOT; };
 		3B132BB2630EF4BC5A2A0AA3 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		3B2422B26961634C1AE61BB8 /* BrowserSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserSignIn.swift; sourceTree = "<group>"; };
 		40A664C8E8B393F4BAA69F5B /* ReelsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReelsView.swift; sourceTree = "<group>"; };
 		434851CC015CA333C1617D3A /* LocalServerSignInUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalServerSignInUITests.swift; sourceTree = "<group>"; };
+		4C418DBD85112245312EFEAC /* CloseFriendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloseFriendsView.swift; sourceTree = "<group>"; };
 		514095C88268EE96E35B5D49 /* NotificationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationsView.swift; sourceTree = "<group>"; };
 		597E84FF9D650762F070F85C /* Engagement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engagement.swift; sourceTree = "<group>"; };
 		613166A8161CE4F8C929D1F3 /* EditProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditProfileView.swift; sourceTree = "<group>"; };
 		65A0B3372D3A466571E07AA9 /* PostCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostCard.swift; sourceTree = "<group>"; };
 		69E27B0994A9BC1CB318BCC4 /* DateStampView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateStampView.swift; sourceTree = "<group>"; };
+		738E8117C386E9FA960AFAEF /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
+		74D637A5552CA9A5D050021B /* HighlightEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighlightEditor.swift; sourceTree = "<group>"; };
 		7646C6AE5FEBBE445367235B /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		7952C6E2469080170395F2E2 /* PostDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostDetailView.swift; sourceTree = "<group>"; };
 		7E588CFFE635F0BB68337B92 /* TinrollUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TinrollUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -77,21 +135,40 @@
 		820698FF4CEA43022DA926BA /* Routes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Routes.swift; sourceTree = "<group>"; };
 		85C520E71A8D005AFDDE25B9 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		8A14F0B7A226F396996C29B3 /* StoryViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryViewer.swift; sourceTree = "<group>"; };
+		8F4A98824799FDA9EED45C5B /* CommunityStandardsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityStandardsView.swift; sourceTree = "<group>"; };
 		92B54D431B2A35A361496ACA /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		95F10C89618952F7DDE2D25D /* ImagePipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImagePipeline.swift; sourceTree = "<group>"; };
 		97D34ADEC2257CA49EFB87C0 /* EditPostView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditPostView.swift; sourceTree = "<group>"; };
 		9BC9F57CA99B5F4C1C85AE3F /* FullScreenVideoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullScreenVideoView.swift; sourceTree = "<group>"; };
 		9BD012CA2EE813EF9D3824AD /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		A19CCCA7E187C91F4E523927 /* SendPostView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendPostView.swift; sourceTree = "<group>"; };
+		AEABBACD7FB362C19B9E908F /* DemoMoreUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoMoreUITests.swift; sourceTree = "<group>"; };
+		B85605EE82BE2E6966827534 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		BD68093C74992881FBE65115 /* TinrollNotifications.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TinrollNotifications.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CAF6BA68D11DFE5D22AA0320 /* NewConversationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewConversationView.swift; sourceTree = "<group>"; };
 		CBFB84F7B77BB662202C540D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		CE3DCD05E18F6D6F453AE58B /* LikersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LikersView.swift; sourceTree = "<group>"; };
 		D1E2F712EB3CD8624768A88A /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		D7FE257DCF6076CA693664D0 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		E251AEBD92B97CC43ECF8C19 /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
+		E34BEA954D6955275E837A07 /* CollectionPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionPicker.swift; sourceTree = "<group>"; };
+		EAD492005201C7A59E939A88 /* StoryViewersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryViewersView.swift; sourceTree = "<group>"; };
 		EB1DD29697797B3585BDE650 /* LoopingVideoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopingVideoView.swift; sourceTree = "<group>"; };
+		F05691CC3BF219295FF1A436 /* PersonRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonRow.swift; sourceTree = "<group>"; };
+		F3859A56A9DA5FF47198619B /* ReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportView.swift; sourceTree = "<group>"; };
 		F97F863ECD3ECF8BBD7D4F07 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		FC695173B6E9F512CB2FC40B /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		12AFB5077E1A683A1C41C4F5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				911DD3D0E404D073BBF514B9 /* ApertureKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E0C41D5B780EAA037EA6C9C2 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -103,6 +180,16 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		0910191B7468D3F48FE3FEC7 /* TinrollNotifications */ = {
+			isa = PBXGroup;
+			children = (
+				B85605EE82BE2E6966827534 /* Info.plist */,
+				738E8117C386E9FA960AFAEF /* NotificationService.swift */,
+				35CD83766895527581B7972F /* TinrollNotifications.entitlements */,
+			);
+			path = TinrollNotifications;
+			sourceTree = "<group>";
+		};
 		218D17BBBB473A19C4A0E470 /* Design */ = {
 			isa = PBXGroup;
 			children = (
@@ -111,6 +198,7 @@
 				95F10C89618952F7DDE2D25D /* ImagePipeline.swift */,
 				81D543A4520A3CC05053406C /* Layout.swift */,
 				EB1DD29697797B3585BDE650 /* LoopingVideoView.swift */,
+				F05691CC3BF219295FF1A436 /* PersonRow.swift */,
 				D1E2F712EB3CD8624768A88A /* Theme.swift */,
 			);
 			path = Design;
@@ -124,10 +212,19 @@
 			path = Reels;
 			sourceTree = "<group>";
 		};
+		309A0FED77A61762D3D81051 /* Studio */ = {
+			isa = PBXGroup;
+			children = (
+				16D3AB0B3FD8EB8312462F23 /* StudioView.swift */,
+			);
+			path = Studio;
+			sourceTree = "<group>";
+		};
 		31C90D292CCEA8E6795A4C62 /* Stories */ = {
 			isa = PBXGroup;
 			children = (
 				8A14F0B7A226F396996C29B3 /* StoryViewer.swift */,
+				EAD492005201C7A59E939A88 /* StoryViewersView.swift */,
 			);
 			path = Stories;
 			sourceTree = "<group>";
@@ -143,6 +240,7 @@
 		42699DCD46A47E85AC268F06 /* TinrollUITests */ = {
 			isa = PBXGroup;
 			children = (
+				AEABBACD7FB362C19B9E908F /* DemoMoreUITests.swift */,
 				1E31D1EF892385D3FB4D3758 /* DemoWalkthroughUITests.swift */,
 				434851CC015CA333C1617D3A /* LocalServerSignInUITests.swift */,
 			);
@@ -162,6 +260,7 @@
 			children = (
 				6BA1733B1DDBDACC3DA5CB3D /* Packages */,
 				B5CA043A66EC70E6FB569388 /* Tinroll */,
+				0910191B7468D3F48FE3FEC7 /* TinrollNotifications */,
 				42699DCD46A47E85AC268F06 /* TinrollUITests */,
 				53CA8143F5AB334ACBC91EA7 /* Products */,
 			);
@@ -171,6 +270,7 @@
 			isa = PBXGroup;
 			children = (
 				16D481B0143035AC0CB7F645 /* Tinroll.app */,
+				BD68093C74992881FBE65115 /* TinrollNotifications.appex */,
 				7E588CFFE635F0BB68337B92 /* TinrollUITests.xctest */,
 			);
 			name = Products;
@@ -196,7 +296,9 @@
 			isa = PBXGroup;
 			children = (
 				FC695173B6E9F512CB2FC40B /* AppModel.swift */,
+				3B2422B26961634C1AE61BB8 /* BrowserSignIn.swift */,
 				597E84FF9D650762F070F85C /* Engagement.swift */,
+				30074223B4F5F3F1044D45A8 /* Push.swift */,
 				21A114D466B57713E4850CC3 /* TinrollApp.swift */,
 			);
 			path = App;
@@ -215,9 +317,12 @@
 			children = (
 				97D34ADEC2257CA49EFB87C0 /* EditPostView.swift */,
 				9BC9F57CA99B5F4C1C85AE3F /* FullScreenVideoView.swift */,
+				CE3DCD05E18F6D6F453AE58B /* LikersView.swift */,
+				23F3D7090A140C50955E89B6 /* LocationView.swift */,
 				65A0B3372D3A466571E07AA9 /* PostCard.swift */,
 				7952C6E2469080170395F2E2 /* PostDetailView.swift */,
 				14E2F24756FB2C456054F846 /* PostListModel.swift */,
+				A19CCCA7E187C91F4E523927 /* SendPostView.swift */,
 			);
 			path = Post;
 			sourceTree = "<group>";
@@ -237,12 +342,16 @@
 				32423AC9ADB9A785BF85CC29 /* Create */,
 				9203DBBAC083BC87C87B6D14 /* Home */,
 				BDAFC13D5BB8797FC3693B68 /* Messages */,
+				FCC5DA04DC8EB1607721C18D /* People */,
 				8B83C9CAAD9D609F84C24C17 /* Post */,
 				9DC48228A38686D86F7BB487 /* Profile */,
 				2538914295AD03794AF6E9A3 /* Reels */,
+				DF867633B3758320B0C9C60A /* Safety */,
+				A2B860F618C792667D02E649 /* Saved */,
 				43E24A4B0BE57BD98968755C /* Search */,
 				8A249462C88122B052115FE8 /* Settings */,
 				31C90D292CCEA8E6795A4C62 /* Stories */,
+				309A0FED77A61762D3D81051 /* Studio */,
 				F1CF833433CF3FE544F4E77C /* Welcome */,
 			);
 			path = Features;
@@ -252,6 +361,7 @@
 			isa = PBXGroup;
 			children = (
 				613166A8161CE4F8C929D1F3 /* EditProfileView.swift */,
+				74D637A5552CA9A5D050021B /* HighlightEditor.swift */,
 				3286E4D8E2F0EA03F1F8CD0F /* PeopleListView.swift */,
 				7646C6AE5FEBBE445367235B /* ProfileView.swift */,
 			);
@@ -266,6 +376,15 @@
 			path = Navigation;
 			sourceTree = "<group>";
 		};
+		A2B860F618C792667D02E649 /* Saved */ = {
+			isa = PBXGroup;
+			children = (
+				E34BEA954D6955275E837A07 /* CollectionPicker.swift */,
+				1B74C444852A0D9CEF30DE37 /* SavedView.swift */,
+			);
+			path = Saved;
+			sourceTree = "<group>";
+		};
 		B5CA043A66EC70E6FB569388 /* Tinroll */ = {
 			isa = PBXGroup;
 			children = (
@@ -273,6 +392,7 @@
 				CBFB84F7B77BB662202C540D /* Assets.xcassets */,
 				0A20FB9791DFC5861BDEEAFF /* Info.plist */,
 				3B132BB2630EF4BC5A2A0AA3 /* PrivacyInfo.xcprivacy */,
+				206C62072BAD17C801526399 /* Tinroll.entitlements */,
 				7479DDD322A755A96E71F80C /* App */,
 				218D17BBBB473A19C4A0E470 /* Design */,
 				9BB174F122A6D4B9F0808F78 /* Features */,
@@ -285,8 +405,20 @@
 			isa = PBXGroup;
 			children = (
 				0558FBD97E2A3527711274AC /* InboxView.swift */,
+				CAF6BA68D11DFE5D22AA0320 /* NewConversationView.swift */,
 			);
 			path = Messages;
+			sourceTree = "<group>";
+		};
+		DF867633B3758320B0C9C60A /* Safety */ = {
+			isa = PBXGroup;
+			children = (
+				373C304EE2BFA7915759031E /* BlockedAccountsView.swift */,
+				8F4A98824799FDA9EED45C5B /* CommunityStandardsView.swift */,
+				032E542D9CD509F6B7E91F42 /* DeleteAccountView.swift */,
+				F3859A56A9DA5FF47198619B /* ReportView.swift */,
+			);
+			path = Safety;
 			sourceTree = "<group>";
 		};
 		F1CF833433CF3FE544F4E77C /* Welcome */ = {
@@ -297,9 +429,38 @@
 			path = Welcome;
 			sourceTree = "<group>";
 		};
+		FCC5DA04DC8EB1607721C18D /* People */ = {
+			isa = PBXGroup;
+			children = (
+				4C418DBD85112245312EFEAC /* CloseFriendsView.swift */,
+				037E312AF2E56BD695C16F2F /* FollowRequestsView.swift */,
+				37D1DFC1C2569C8FB73022D3 /* PeoplePicker.swift */,
+			);
+			path = People;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		31CE19445CA442D7FFAA9BFF /* TinrollNotifications */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 75D04662111F049FC16BFC6F /* Build configuration list for PBXNativeTarget "TinrollNotifications" */;
+			buildPhases = (
+				CF47767157663E74316B9771 /* Sources */,
+				12AFB5077E1A683A1C41C4F5 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TinrollNotifications;
+			packageProductDependencies = (
+				000701EC59216C668D493C10 /* ApertureKit */,
+			);
+			productName = TinrollNotifications;
+			productReference = BD68093C74992881FBE65115 /* TinrollNotifications.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		7D8C0180A2233119A7671D63 /* TinrollUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 7F00472A55C69DAF029D4753 /* Build configuration list for PBXNativeTarget "TinrollUITests" */;
@@ -325,10 +486,12 @@
 				C88A012F95C9CAA50C0DCD21 /* Sources */,
 				7838A71B4938A97066C5D4F8 /* Resources */,
 				E0C41D5B780EAA037EA6C9C2 /* Frameworks */,
+				7E0CC82A05AB0C7BE59FA605 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				F1F14A784FD2E6D5620B223F /* PBXTargetDependency */,
 			);
 			name = Tinroll;
 			packageProductDependencies = (
@@ -347,6 +510,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					31CE19445CA442D7FFAA9BFF = {
+						DevelopmentTeam = HRZ5TR595Y;
+						ProvisioningStyle = Automatic;
+					};
 					7D8C0180A2233119A7671D63 = {
 						DevelopmentTeam = HRZ5TR595Y;
 						ProvisioningStyle = Automatic;
@@ -376,6 +543,7 @@
 			projectRoot = "";
 			targets = (
 				B121ED99A595EEDAC81B8C32 /* Tinroll */,
+				31CE19445CA442D7FFAA9BFF /* TinrollNotifications */,
 				7D8C0180A2233119A7671D63 /* TinrollUITests */,
 			);
 		};
@@ -399,6 +567,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AA2FF499A6CDC69E9DFE1026 /* DemoMoreUITests.swift in Sources */,
 				ADA1508697F4FA628A35CDF0 /* DemoWalkthroughUITests.swift in Sources */,
 				4D93AC65246787BA56FA6A9D /* LocalServerSignInUITests.swift in Sources */,
 			);
@@ -409,32 +578,59 @@
 			buildActionMask = 2147483647;
 			files = (
 				AFD512CE6C96C0F5BA203044 /* AppModel.swift in Sources */,
+				B1855A8BFD4534E239CB6C5D /* BlockedAccountsView.swift in Sources */,
+				2B9F08E8A50D1C64D04F7B58 /* BrowserSignIn.swift in Sources */,
+				548B3663BE5DCDCFC000D701 /* CloseFriendsView.swift in Sources */,
+				32E12A7DE0840DCAADFCDE32 /* CollectionPicker.swift in Sources */,
+				1D5DDABFCB0E67CBB2BAC6C1 /* CommunityStandardsView.swift in Sources */,
 				3B20503E3FB1B9C9A7C15079 /* Components.swift in Sources */,
 				2CC6B98CC806E570B1E49414 /* CreateView.swift in Sources */,
 				F37E063D940BCFB87F2B19D4 /* DateStampView.swift in Sources */,
+				31A3E0F3477C311EA92EA067 /* DeleteAccountView.swift in Sources */,
 				A9C92A8412696609942604C0 /* EditPostView.swift in Sources */,
 				E8CABCC78A33811FC2350469 /* EditProfileView.swift in Sources */,
 				784383DA1868C7456598E707 /* Engagement.swift in Sources */,
+				72D16021D1B32C885E849A64 /* FollowRequestsView.swift in Sources */,
 				206AF8242533CCF0FE16BEAB /* FullScreenVideoView.swift in Sources */,
+				B7A77161CFB42FC182045941 /* HighlightEditor.swift in Sources */,
 				B60C67D58ED7AE66038C6DF3 /* HomeView.swift in Sources */,
 				BE082ED46B354325AEA6F305 /* ImagePipeline.swift in Sources */,
 				C7DF2639E608E32395BE9B14 /* InboxView.swift in Sources */,
 				4595754CD341F62999B03D7E /* Layout.swift in Sources */,
+				7B97B2FF8718474B7087BDB1 /* LikersView.swift in Sources */,
+				479B2468DD3F4E94E8F18BA2 /* LocationView.swift in Sources */,
 				0922ECBE7B056C9702E77797 /* LoopingVideoView.swift in Sources */,
+				5AE569F2CF6BDC6135161036 /* NewConversationView.swift in Sources */,
 				D24F1EFE863E3329AAE7889D /* NotificationsView.swift in Sources */,
 				5F7850C2CE10CE09083FFA06 /* PeopleListView.swift in Sources */,
+				24981537DA981847040D2409 /* PeoplePicker.swift in Sources */,
+				FA9D110820FF57F567AED06E /* PersonRow.swift in Sources */,
 				E26F00F1D67D790C42FD960D /* PostCard.swift in Sources */,
 				A2FAAB0EC68882B22A79688F /* PostDetailView.swift in Sources */,
 				6D90170D2AD378A063A1F21D /* PostListModel.swift in Sources */,
 				3A59F902BE76F004483C4E7D /* ProfileView.swift in Sources */,
+				93123C095A181D55A1FCF338 /* Push.swift in Sources */,
 				E6CB8E20A0585699CF4332B4 /* ReelsView.swift in Sources */,
+				77B82B69984297ACAA15934A /* ReportView.swift in Sources */,
 				C7E7A1EE0BBAE8DA83963050 /* Routes.swift in Sources */,
+				DB6DF837AD232322D7D7D4AD /* SavedView.swift in Sources */,
 				D2723351140938E85FDD77A0 /* SearchView.swift in Sources */,
+				D16443E8A15772DA1D4AE62F /* SendPostView.swift in Sources */,
 				4E95357E1FD9AED11FB916C8 /* SettingsView.swift in Sources */,
 				69798162EBCCC90FB389CB22 /* StoryViewer.swift in Sources */,
+				5860F11B76C7A124E2432BA2 /* StoryViewersView.swift in Sources */,
+				93D4EF652FBCB7CDD2EF35E9 /* StudioView.swift in Sources */,
 				815E0B2BF083684ACA1F6629 /* Theme.swift in Sources */,
 				02E1B2CCCF27EF44912813A1 /* TinrollApp.swift in Sources */,
 				A4E86C211E286C784B5FC86F /* WelcomeView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CF47767157663E74316B9771 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CA0E2D697512F7CCF2BF98DC /* NotificationService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -446,9 +642,30 @@
 			target = B121ED99A595EEDAC81B8C32 /* Tinroll */;
 			targetProxy = 29E94A578F0824675CCB6736 /* PBXContainerItemProxy */;
 		};
+		F1F14A784FD2E6D5620B223F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 31CE19445CA442D7FFAA9BFF /* TinrollNotifications */;
+			targetProxy = 25D48900E4D63E39088CD066 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		0039C89F46BAF70770F5F140 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TinrollNotifications/TinrollNotifications.entitlements;
+				INFOPLIST_FILE = TinrollNotifications/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hcsciences.tinroll.notifications;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		066D8C24BC828B570E3739DB /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -515,7 +732,9 @@
 		2F61DF0BD5C2642D35460513 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				APS_ENVIRONMENT = production;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Tinroll/Tinroll.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_FILE = Tinroll/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -523,6 +742,7 @@
 					"@executable_path/Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.hcsciences.tinroll;
+				PROVISIONING_PROFILE_SPECIFIER = "$(TINROLL_PROFILE)";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -531,7 +751,9 @@
 		43CCD9EB13FBBD1B72038E6E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				APS_ENVIRONMENT = development;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Tinroll/Tinroll.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_FILE = Tinroll/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -543,6 +765,23 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
+		};
+		49E9ADD97C83EBF06C17173F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TinrollNotifications/TinrollNotifications.entitlements;
+				INFOPLIST_FILE = TinrollNotifications/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hcsciences.tinroll.notifications;
+				PROVISIONING_PROFILE_SPECIFIER = "$(NOTIFICATIONS_PROFILE)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
 		};
 		56BE8F3CF0B88974D79853A2 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -669,6 +908,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		75D04662111F049FC16BFC6F /* Build configuration list for PBXNativeTarget "TinrollNotifications" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0039C89F46BAF70770F5F140 /* Debug */,
+				49E9ADD97C83EBF06C17173F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		7F00472A55C69DAF029D4753 /* Build configuration list for PBXNativeTarget "TinrollUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -688,6 +936,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		000701EC59216C668D493C10 /* ApertureKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ApertureKit;
+		};
 		270503BC2651D2C9E97B2152 /* ApertureKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ApertureKit;

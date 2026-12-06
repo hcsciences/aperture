@@ -8,7 +8,7 @@ defmodule Aperture.Accounts.UserNotifier do
     email =
       new()
       |> to(recipient)
-      |> from({"Aperture", "contact@example.com"})
+      |> from({"Tinroll", "contact@example.com"})
       |> subject(subject)
       |> text_body(body)
 

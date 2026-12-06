@@ -1,7 +1,7 @@
 defmodule Aperture.Notifications.Notification do
   use Ecto.Schema
 
-  @types ~w(like comment reply comment_like mention tag follow follow_request follow_accept story_reaction)
+  @types ~w(like comment reply comment_like mention tag follow follow_request follow_accept story_reaction report)
 
   schema "notifications" do
     field :type, :string

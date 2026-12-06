@@ -170,7 +170,7 @@ defmodule ApertureWeb.ExploreLive do
       <% else %>
         <div :if={@empty?}>
           <.empty_state icon="hero-globe-alt" title="Nothing to explore yet">
-            Public posts from across Aperture will show up here.
+            Public posts from across Tinroll will show up here.
           </.empty_state>
         </div>
         <div

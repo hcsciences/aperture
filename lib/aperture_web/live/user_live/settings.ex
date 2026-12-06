@@ -280,7 +280,7 @@ defmodule ApertureWeb.UserLive.Settings do
           <section :if={@devices != []} id="devices">
             <.header>
               Apps<:subtitle>
-                Phones signed in to the Aperture app.
+                Phones signed in to the Tinroll app.
               </:subtitle>
             </.header>
             <ul class="divide-y divide-line rounded-xl ring-1 ring-line">

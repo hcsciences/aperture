@@ -13,7 +13,7 @@ defmodule Aperture.TwoFactor do
   alias Aperture.Audit
   alias Aperture.Accounts.{User, Passkey, RecoveryCode}
 
-  @issuer "Aperture"
+  @issuer "Tinroll"
   @recovery_count 10
 
   ## Authenticator app (TOTP)

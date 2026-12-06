@@ -1,4 +1,5 @@
 import ApertureKit
+import PhotosUI
 import SwiftUI
 
 /// Your conversations, most recent first.
@@ -8,6 +9,7 @@ struct InboxView: View {
     @State private var conversations: [Conversation] = []
     @State private var loaded = false
     @State private var error: String?
+    @State private var composing = false
 
     var body: some View {
         List {
@@ -25,7 +27,7 @@ struct InboxView: View {
         .overlay {
             if loaded, conversations.isEmpty {
                 StatusView(systemImage: "paperplane", title: error == nil ? "No messages yet" : "Couldn't load messages",
-                           message: error ?? "Story replies and messages show up here. Start a conversation from someone's profile on the web.")
+                           message: error ?? "Story replies and messages show up here. Tap the pencil to start a conversation.")
             } else if !loaded {
                 ProgressView()
             }
@@ -33,6 +35,19 @@ struct InboxView: View {
         .refreshable { await load() }
         .navigationTitle("Messages")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { composing = true } label: { Image(systemName: "square.and.pencil") }
+                    .accessibilityLabel("New message")
+                    .accessibilityIdentifier("new-message")
+            }
+        }
+        .sheet(isPresented: $composing) {
+            NewConversationView { conversation in
+                router.push(.conversation(conversation))
+                Task { await load() }
+            }
+        }
         .task { await load() }
     }
 
@@ -102,6 +117,11 @@ struct ThreadView: View {
     @State private var draft = ""
     @State private var sending = false
     @State private var loaded = false
+    @State private var reporting: ReportTarget?
+    @State private var confirmingBlock = false
+    @State private var photo: PhotosPickerItem?
+
+    private static let reactions = ["❤️", "😂", "😮", "😢", "👍", "🔥"]
 
     private var other: UserSummary? { conversation.otherParticipant(me: app.me?.id) }
 
@@ -134,11 +154,27 @@ struct ThreadView: View {
                     }
                     .accessibilityLabel("Open \(other.username)'s profile")
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Block @\(other.username)", systemImage: "hand.raised", role: .destructive) {
+                            confirmingBlock = true
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                    .accessibilityLabel("Conversation options")
+                }
             }
         }
+        .reportSheet($reporting, onBlocked: leave)
+        .blockConfirmation(username: other?.username ?? "", isPresented: $confirmingBlock, done: leave)
         .task { await load() }
+        .onChange(of: photo) { _, item in
+            guard let item else { return }
+            Task { await sendPhoto(item) }
+        }
         .task(id: conversation.id) {
-            // Without push yet, check for replies every few seconds while the thread is open.
+            // Replies arrive while the thread is open (push covers the rest).
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(8))
                 await load()
@@ -190,16 +226,61 @@ struct ThreadView: View {
                 if !message.reactions.isEmpty {
                     Text(message.reactions.map(\.emoji).joined())
                         .font(.caption)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Palette.surface, in: .capsule)
+                        .overlay(Capsule().strokeBorder(Palette.line))
+                        .accessibilityLabel("Reactions: \(message.reactions.map(\.emoji).joined(separator: " "))")
                 }
             }
             if !mine { Spacer(minLength: 48) }
         }
+        .contentShape(.rect)
+        .contextMenu {
+            ControlGroup {
+                ForEach(Self.reactions, id: \.self) { emoji in
+                    Button(emoji) { Task { await react(emoji, to: message) } }
+                }
+            }
+            .controlGroupStyle(.compactMenu)
+            if let body = message.body, !body.isEmpty {
+                Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = body }
+            }
+            if mine {
+                Button("Unsend", systemImage: "arrow.uturn.backward", role: .destructive) { Task { await unsend(message) } }
+                    .accessibilityIdentifier("unsend-action")
+            }
+            if !mine, let sender = message.sender {
+                Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) {
+                    reporting = ReportTarget(subject: .message(message.id), username: sender.username)
+                }
+            }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(mine ? "You" : (message.sender?.username ?? "")), \(message.createdAt.shortAge): \(message.body ?? "")")
+        .accessibilityAction(named: "Report") {
+            if !mine, let sender = message.sender {
+                reporting = ReportTarget(subject: .message(message.id), username: sender.username)
+            }
+        }
+        .accessibilityAction(named: "React with a heart") { Task { await react("❤️", to: message) } }
+        .accessibilityAction(named: "Unsend") { if mine { Task { await unsend(message) } } }
+        .accessibilityIdentifier("message-\(message.id)")
+    }
+
+    /// After blocking, the conversation is closed to both of you.
+    private func leave() {
+        if !router.path.isEmpty { router.path.removeLast() }
     }
 
     private var composer: some View {
         HStack(spacing: Space.s) {
+            PhotosPicker(selection: $photo, matching: .images) {
+                Image(systemName: "photo").font(.title3)
+            }
+            .disabled(sending)
+            .accessibilityLabel("Send a photo")
+            .accessibilityIdentifier("send-photo")
             TextField("Message…", text: $draft, axis: .vertical)
                 .lineLimit(1...5)
                 .padding(.horizontal, Space.l)
@@ -226,12 +307,50 @@ struct ThreadView: View {
         do {
             let page = try await service.messages(conversationID: conversation.id)
             let sorted = page.data.sorted { $0.createdAt < $1.createdAt }
-            if sorted.map(\.id) != messages.map(\.id) { messages = sorted }
+            if sorted != messages { messages = sorted }
             if !loaded, conversation.unread { await app.refreshMe() }
         } catch {
             app.handle(error)
         }
         loaded = true
+    }
+
+    private func sendPhoto(_ item: PhotosPickerItem) async {
+        guard let service = app.service else { return }
+        sending = true
+        defer {
+            sending = false
+            photo = nil
+        }
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self),
+                let jpeg = ImagePipeline.jpeg(data, maxPixelSize: 2048)
+            else { return }
+            let media = try await service.upload(jpeg, filename: "photo.jpg", mimeType: "image/jpeg")
+            messages.append(try await service.sendPhoto(media.id, conversationID: conversation.id))
+        } catch {
+            app.handle(error)
+        }
+    }
+
+    private func react(_ emoji: String, to message: Message) async {
+        guard let service = app.service else { return }
+        do {
+            try await service.reactToMessage(message.id, emoji: emoji)
+            await load()
+        } catch {
+            app.handle(error)
+        }
+    }
+
+    private func unsend(_ message: Message) async {
+        guard let service = app.service else { return }
+        do {
+            try await service.unsendMessage(message.id)
+            withAnimation { messages.removeAll { $0.id == message.id } }
+        } catch {
+            app.handle(error)
+        }
     }
 
     private func send() async {
@@ -245,6 +364,35 @@ struct ThreadView: View {
             draft = ""
         } catch {
             app.handle(error)
+        }
+    }
+}
+
+/// A conversation opened from a notification, which only carries its ID.
+struct ConversationLoader: View {
+    var id: Int
+    @Environment(AppModel.self) private var app
+    @State private var conversation: Conversation?
+    @State private var problem: String?
+
+    var body: some View {
+        Group {
+            if let conversation {
+                ThreadView(conversation: conversation)
+            } else if let problem {
+                StatusView(systemImage: "paperplane", title: "Couldn't open the conversation", message: problem)
+            } else {
+                ProgressView()
+            }
+        }
+        .task {
+            guard let service = app.service else { return }
+            do {
+                conversation = try await service.conversations().first { $0.id == id }
+                if conversation == nil { problem = "It may have been deleted." }
+            } catch {
+                problem = app.handle(error) ?? ""
+            }
         }
     }
 }

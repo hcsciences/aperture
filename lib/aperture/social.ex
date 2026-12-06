@@ -146,6 +146,16 @@ defmodule Aperture.Social do
 
   def follows_you?(%User{} = viewer, %User{} = other), do: following?(other, viewer)
 
+  @doc "Whether `user` follows `target` and marked them a favorite."
+  def favorite?(%User{id: uid}, %User{id: tid}) do
+    Repo.exists?(
+      from f in Follow,
+        where:
+          f.follower_id == ^uid and f.followee_id == ^tid and f.status == "accepted" and
+            f.favorite
+    )
+  end
+
   def toggle_favorite(%User{} = user, %User{} = target) do
     case get_follow(user.id, target.id) do
       %Follow{status: "accepted"} = f ->
@@ -273,9 +283,15 @@ defmodule Aperture.Social do
     |> Repo.all()
   end
 
-  @doc "Subquery of user IDs hidden from `viewer_id` by a block in either direction."
+  @doc """
+  Subquery of user IDs hidden from `viewer_id`: a block in either direction, or
+  an account an admin suspended.
+  """
   def blocked_ids_query(viewer_id) do
+    suspended = from(u in User, where: not is_nil(u.suspended_at), select: u.id)
+
     from b in Block,
+      union: ^suspended,
       where: b.blocker_id == ^viewer_id or b.blocked_id == ^viewer_id,
       select:
         fragment(
@@ -361,6 +377,7 @@ defmodule Aperture.Social do
 
     cond do
       viewer_id == owner.id -> true
+      User.suspended?(owner) -> false
       blocked_between?(viewer_id, owner.id) -> false
       not owner.is_private -> true
       is_nil(viewer) -> false
@@ -373,7 +390,7 @@ defmodule Aperture.Social do
   viewer may see (public or followed, never blocked).
   """
   def visible_authors(query, nil) do
-    where(query, [author: a], a.is_private == false)
+    where(query, [author: a], a.is_private == false and is_nil(a.suspended_at))
   end
 
   def visible_authors(query, %User{id: viewer_id}) do
@@ -384,7 +401,7 @@ defmodule Aperture.Social do
       query,
       [author: a],
       (a.id == ^viewer_id or a.is_private == false or a.id in subquery(following)) and
-        a.id not in subquery(blocked)
+        a.id not in subquery(blocked) and is_nil(a.suspended_at)
     )
   end
 

@@ -16,6 +16,10 @@ struct PostCard: View {
     @Namespace private var zoom
     @State private var editing = false
     @State private var confirmingDelete = false
+    @State private var reporting: ReportTarget?
+    @State private var confirmingBlock = false
+    @State private var sending = false
+    @State private var choosingCollection = false
 
     private var isMine: Bool { post.author.id == app.me?.id }
 
@@ -62,6 +66,10 @@ struct PostCard: View {
         } message: {
             Text("It's removed from your profile and everyone's feeds, with its likes and comments. This can't be undone.")
         }
+        .reportSheet($reporting, onBlocked: leftBlockedPost)
+        .sheet(isPresented: $sending) { SendPostView(post: post) }
+        .sheet(isPresented: $choosingCollection) { CollectionPicker(post: post) }
+        .blockConfirmation(username: post.author.username, isPresented: $confirmingBlock, done: leftBlockedPost)
         .fullScreenCover(item: $fullScreen) { video in
             FullScreenVideoView(post: post, video: video) {
                 fullScreen = nil
@@ -76,20 +84,32 @@ struct PostCard: View {
             Button {
                 router.push(.profile(post.author.username))
             } label: {
-                HStack(spacing: Space.s) {
-                    Avatar(url: post.author.avatarURL, size: 32)
-                    VStack(alignment: .leading, spacing: 0) {
-                        UsernameLabel(user: post.author)
-                        if let location = post.location, !location.isEmpty {
-                            Text(location).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
-                        } else if let audio = post.audioName, post.isReel {
-                            Label(audio, systemImage: "music.note").font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
-                        }
-                    }
-                }
+                Avatar(url: post.author.avatarURL, size: 32)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(post.author.username), open profile")
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    router.push(.profile(post.author.username))
+                } label: {
+                    UsernameLabel(user: post.author)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(post.author.username), open profile")
+                if let location = post.location, !location.isEmpty {
+                    // The place opens every post tagged with it.
+                    Button {
+                        router.push(.location(location))
+                    } label: {
+                        Text(location).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(location), see posts from here")
+                    .accessibilityIdentifier("location-\(post.id)")
+                } else if let audio = post.audioName, post.isReel {
+                    Label(audio, systemImage: "music.note").font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
+                }
+            }
             Spacer()
             if post.isScheduled {
                 Label("Scheduled", systemImage: "clock")
@@ -99,12 +119,7 @@ struct PostCard: View {
             if isMine {
                 ownerMenu
             } else {
-                ShareLink(item: post.url ?? URL(string: "about:blank")!) {
-                    Image(systemName: "ellipsis").frame(width: 32, height: 32)
-                }
-                .disabled(post.url == nil || app.isDemo)
-                .foregroundStyle(Palette.ink)
-                .accessibilityLabel("Share link")
+                othersMenu
             }
         }
         .padding(.horizontal, Space.m)
@@ -125,6 +140,10 @@ struct PostCard: View {
                 .accessibilityLabel("Comments")
                 .disabled(post.commentsDisabled)
 
+            Button { sending = true } label: { Image(systemName: "paperplane") }
+                .accessibilityLabel("Send to someone")
+                .accessibilityIdentifier("send-post-\(post.id)")
+
             Spacer()
 
             Button { toggleSave() } label: {
@@ -132,6 +151,10 @@ struct PostCard: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .accessibilityLabel(shown.viewerHasSaved ? "Remove from saved" : "Save")
+            .accessibilityAction(named: "Save to collection") { choosingCollection = true }
+            .contextMenu {
+                Button("Save to collection…", systemImage: "rectangle.stack.badge.plus") { choosingCollection = true }
+            }
         }
         .font(.title3)
         .foregroundStyle(Palette.ink)
@@ -147,9 +170,16 @@ struct PostCard: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            if !post.hideLikeCount, shown.likesCount > 0 {
-                Text(shown.likesCount == 1 ? "1 like" : "\(shown.likesCount.compact) likes")
-                    .font(.subheadline.weight(.semibold))
+            if !post.hideLikeCount || isMine, shown.likesCount > 0 {
+                Button {
+                    router.push(.likers(post.id))
+                } label: {
+                    Text(shown.likesCount == 1 ? "1 like" : "\(shown.likesCount.compact) likes")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows who liked it")
+                .accessibilityIdentifier("likes-\(post.id)")
             }
             if let caption = post.caption, !caption.isEmpty {
                 ExpandableCaption(text: RichText.attributed(caption, leading: post.author.username),
@@ -192,6 +222,10 @@ struct PostCard: View {
         Menu {
             Button("Edit", systemImage: "pencil") { editing = true }
                 .accessibilityIdentifier("edit-post-action")
+            Button(post.isPinned ? "Unpin from profile" : "Pin to profile", systemImage: post.isPinned ? "pin.slash" : "pin") {
+                Task { await setPinned(!post.isPinned) }
+            }
+            .accessibilityIdentifier("pin-post-action")
             Button("Archive", systemImage: "archivebox") { Task { await remove(archiving: true) } }
             if let url = post.url, !app.isDemo {
                 ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
@@ -207,6 +241,33 @@ struct PostCard: View {
         .accessibilityIdentifier("post-options")
     }
 
+    /// Someone else's post's "…": share, report, block.
+    private var othersMenu: some View {
+        Menu {
+            if let url = post.url, !app.isDemo {
+                ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+            }
+            Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) {
+                reporting = ReportTarget(subject: .post(post.id), username: post.author.username)
+            }
+            .accessibilityIdentifier("report-post-action")
+            Button("Block @\(post.author.username)", systemImage: "hand.raised", role: .destructive) {
+                confirmingBlock = true
+            }
+            .accessibilityIdentifier("block-action")
+        } label: {
+            Image(systemName: "ellipsis").frame(width: 32, height: 32)
+        }
+        .foregroundStyle(Palette.ink)
+        .accessibilityLabel("Post options")
+        .accessibilityIdentifier("post-options")
+    }
+
+    /// After blocking from a post's page, the post is gone: step back.
+    private func leftBlockedPost() {
+        if showsAllComments, !router.path.isEmpty { router.path.removeLast() }
+    }
+
     /// Archives or deletes this post, then refreshes the lists it was in, and leaves its page if
     /// that's where you are.
     private func remove(archiving: Bool) async {
@@ -214,6 +275,17 @@ struct PostCard: View {
         do {
             if archiving { try await service.archivePost(post.id) } else { try await service.deletePost(post.id) }
             if showsAllComments, !router.path.isEmpty { router.path.removeLast() }
+            app.contentChanged()
+        } catch {
+            app.handle(error)
+        }
+    }
+
+    private func setPinned(_ pinned: Bool) async {
+        guard let service = app.service else { return }
+        do {
+            try await service.setPinned(pinned, postID: post.id)
+            post.isPinned = pinned
             app.contentChanged()
         } catch {
             app.handle(error)

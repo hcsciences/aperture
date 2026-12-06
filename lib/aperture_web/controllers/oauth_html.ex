@@ -11,7 +11,7 @@ defmodule ApertureWeb.OAuthHTML do
           </span>
         </div>
         <h1 class="mt-5 text-center text-2xl font-extrabold tracking-tight">
-          Sign in to the Aperture app?
+          Sign in to the Tinroll app?
         </h1>
         <p class="mt-2 text-center text-sm text-muted">
           <span class="font-semibold text-ink">{@device_name}</span>

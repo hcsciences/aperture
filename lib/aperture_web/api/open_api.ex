@@ -14,7 +14,7 @@ defmodule ApertureWeb.Api.OpenApi do
     %{
       openapi: "3.1.0",
       info: %{
-        title: "Aperture API",
+        title: "Tinroll API",
         version: ApertureWeb.Api.Guide.version(),
         description: ApertureWeb.Api.Guide.instructions()
       },

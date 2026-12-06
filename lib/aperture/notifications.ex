@@ -38,6 +38,7 @@ defmodule Aperture.Notifications do
 
       with {:ok, n} <- result do
         Phoenix.PubSub.broadcast(Aperture.PubSub, topic(user_id), {:notification, n})
+        Aperture.Push.notification(n)
       end
 
       result
@@ -61,15 +62,27 @@ defmodule Aperture.Notifications do
     :ok
   end
 
+  @doc """
+  A user's notifications, newest first. `before_id` pages back through older ones.
+
+  `after_id` is for catching up instead: only notifications newer than that id, *oldest first*,
+  so a client that checks in now and then can take a page, remember the last id, and continue
+  from it next time without missing anything (`limit` caps each page).
+  """
   def list_notifications(%User{id: id}, opts \\ []) do
     limit = min(Keyword.get(opts, :limit, 50), 200)
 
     query =
       from n in Notification,
         where: n.user_id == ^id,
-        order_by: [desc: n.inserted_at, desc: n.id],
         limit: ^limit,
         preload: [:actor, :comment, :story, post: :media]
+
+    query =
+      case Keyword.get(opts, :after_id) do
+        nil -> order_by(query, [n], desc: n.inserted_at, desc: n.id)
+        after_id -> query |> where([n], n.id > ^after_id) |> order_by([n], asc: n.id)
+      end
 
     query =
       case Keyword.get(opts, :before_id) do
@@ -87,10 +100,20 @@ defmodule Aperture.Notifications do
     Repo.aggregate(from(n in Notification, where: n.user_id == ^id and is_nil(n.read_at)), :count)
   end
 
-  def mark_all_read(%User{id: id}) do
-    {count, _} =
-      from(n in Notification, where: n.user_id == ^id and is_nil(n.read_at))
-      |> Repo.update_all(set: [read_at: DateTime.utc_now()])
+  @doc """
+  Marks unread notifications read: all of them, or with `up_to_id` only those up to that id, so
+  one that arrived after the client last looked stays unread.
+  """
+  def mark_all_read(%User{id: id}, opts \\ []) do
+    query = from(n in Notification, where: n.user_id == ^id and is_nil(n.read_at))
+
+    query =
+      case Keyword.get(opts, :up_to_id) do
+        nil -> query
+        up_to -> where(query, [n], n.id <= ^up_to)
+      end
+
+    {count, _} = Repo.update_all(query, set: [read_at: DateTime.utc_now()])
 
     Phoenix.PubSub.broadcast(Aperture.PubSub, topic(id), :notifications_read)
     {:ok, count}
@@ -130,6 +153,9 @@ defmodule Aperture.Notifications do
 
       "story_reaction" ->
         "reacted to your story."
+
+      "report" ->
+        "reported something for review. Open Server admin, then Reports."
 
       _ ->
         type

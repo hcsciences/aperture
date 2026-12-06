@@ -444,8 +444,13 @@ defmodule Aperture.Posts do
     end
   end
 
+  # Every list of posts leaves out suspended accounts.
   defp base_query do
-    from p in Post, as: :post, join: a in assoc(p, :user), as: :author
+    from p in Post,
+      as: :post,
+      join: a in assoc(p, :user),
+      as: :author,
+      where: is_nil(a.suspended_at)
   end
 
   defp published_now(query) do

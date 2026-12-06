@@ -59,7 +59,81 @@ public protocol ApertureService: Sendable {
     func imageRequest(for url: URL) async throws -> URLRequest
 
     func signOut() async
+
+    /// Sends a report to the server's admins.
+    func report(_ subject: ReportSubject, reason: ReportReason, details: String) async throws
+    /// Blocking also ends follows both ways; the person can't find or message you.
+    func setBlocked(_ blocked: Bool, username: String) async throws
+    func blockedAccounts() async throws -> [UserSummary]
+    /// Permanently deletes the signed-in account. `confirm` is its username. Throws an error
+    /// whose `needsRecentSignIn` is true when the sign-in is older than a few minutes.
+    func deleteAccount(confirm: String) async throws
+
+    /// Turns on notifications for this device: its APNs token (hex) and the key notifications
+    /// are encrypted with (see `PushContent`).
+    func registerPush(token: String, environment: PushEnvironment, key: Data) async throws
+    func unregisterPush() async throws
+
+    // People
+    /// Replaces your profile photo; returns your updated profile.
+    func setAvatar(_ data: Data, mimeType: String) async throws -> UserProfile
+    func followRequests() async throws -> [UserSummary]
+    func answerFollowRequest(from username: String, accept: Bool) async throws
+    func removeFollower(_ username: String) async throws
+    /// Returns whether they're a favorite now.
+    func toggleFavorite(_ username: String) async throws -> Bool
+    /// `nil` unmutes.
+    func setMuted(_ options: MuteOptions?, username: String) async throws
+    func setCloseFriend(_ closeFriend: Bool, username: String) async throws
+    func closeFriends() async throws -> [UserSummary]
+    func suggestions() async throws -> [UserSummary]
+
+    // Posts and comments
+    /// Posts from accounts you marked as favorites.
+    func favoritesFeed(cursor: String?) async throws -> Page<Post>
+    /// A profile's posts, reels or tagged posts.
+    func posts(of username: String, tab: ProfileTab, cursor: String?) async throws -> Page<Post>
+    func ownPosts(_ filter: OwnPostsFilter, cursor: String?) async throws -> Page<Post>
+    func unarchivePost(_ id: Int) async throws
+    func setPinned(_ pinned: Bool, postID: Int) async throws
+    func likers(postID: Int) async throws -> [UserSummary]
+    /// Sends a post to people in direct messages.
+    func sharePost(_ postID: Int, with usernames: [String], message: String) async throws
+    func location(_ name: String, cursor: String?) async throws -> LocationPage
+    func calendar() async throws -> ContentCalendar
+    func reply(_ body: String, to comment: Comment) async throws -> Comment
+    func deleteComment(_ id: Int) async throws
+    func setCommentLiked(_ liked: Bool, commentID: Int) async throws
+    /// Pins (or, if it's pinned, unpins) a comment on your post.
+    func togglePinnedComment(_ id: Int) async throws
+
+    // Saved
+    func saved(collectionID: Int?) async throws -> [Post]
+    func collections() async throws -> [PostCollection]
+    func createCollection(_ name: String) async throws -> PostCollection
+    func renameCollection(_ id: Int, to name: String) async throws -> PostCollection
+    func deleteCollection(_ id: Int) async throws
+    func save(_ postID: Int, to collectionID: Int) async throws
+
+    // Stories and highlights
+    func storyArchive() async throws -> [Story]
+    func deleteStory(_ id: Int) async throws
+    func storyViewers(_ id: Int) async throws -> [StoryViewing]
+    func reactToStory(_ id: Int, emoji: String) async throws
+    func createHighlight(title: String, storyIDs: [Int]) async throws -> Highlight
+    func updateHighlight(_ id: Int, title: String?, adding: [Int], removing: [Int]) async throws -> Highlight
+    func deleteHighlight(_ id: Int) async throws
+
+    // Messages
+    /// A new conversation with one or more people (a group with a title when more than one).
+    func startConversation(with usernames: [String], title: String?) async throws -> Conversation
+    func sendPhoto(_ mediaID: Int, conversationID: Int) async throws -> Message
+    func reactToMessage(_ id: Int, emoji: String) async throws
+    func unsendMessage(_ id: Int) async throws
 }
+
+/// The server's `{"data": [...]}` lists.
+struct DataList<T: Codable & Sendable>: Codable, Sendable { var data: [T] }
 
 /// How many people a followers or following page asks for; a shorter page is the last.
 public let peoplePageSize = 50
@@ -158,7 +232,6 @@ public struct LiveService: ApertureService {
         cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? []
     }
 
-    private struct DataList<T: Codable & Sendable>: Codable, Sendable { var data: [T] }
 
     public func me() async throws -> UserProfile {
         try await client.send(APIRequest(.get, "/me"))
@@ -335,6 +408,231 @@ public struct LiveService: ApertureService {
 
     public func signOut() async {
         await client.signOut()
+    }
+
+    public func report(_ subject: ReportSubject, reason: ReportReason, details: String) async throws {
+        let note = details.trimmingCharacters(in: .whitespacesAndNewlines)
+        try await client.sendIgnoringResult(
+            .json(.post, "/reports", [
+                "subject_type": subject.type,
+                "subject_id": subject.id,
+                "reason": reason.rawValue,
+                "details": note.isEmpty ? nil : note,
+            ]))
+    }
+
+    public func setBlocked(_ blocked: Bool, username: String) async throws {
+        try await client.sendIgnoringResult(APIRequest(blocked ? .post : .delete, "/users/\(path(username))/block"))
+    }
+
+    public func blockedAccounts() async throws -> [UserSummary] {
+        let list: DataList<UserSummary> = try await client.send(APIRequest(.get, "/me/blocked"))
+        return list.data
+    }
+
+    public func deleteAccount(confirm: String) async throws {
+        try await client.sendIgnoringResult(.json(.delete, "/me", ["confirm": confirm]))
+    }
+
+    public func registerPush(token: String, environment: PushEnvironment, key: Data) async throws {
+        try await client.sendIgnoringResult(
+            .json(.put, "/me/push", [
+                "token": token,
+                "environment": environment.rawValue,
+                "key": key.base64EncodedString(),
+            ]))
+    }
+
+    public func unregisterPush() async throws {
+        try await client.sendIgnoringResult(APIRequest(.delete, "/me/push"))
+    }
+
+    // MARK: People
+
+    public func setAvatar(_ data: Data, mimeType: String) async throws -> UserProfile {
+        let ext = mimeType == "image/png" ? "png" : "jpg"
+        let form = MultipartForm(file: data, filename: "avatar.\(ext)", mimeType: mimeType)
+        return try await client.send(APIRequest(.put, "/me/avatar", body: .multipart(form.body, boundary: form.boundary)))
+    }
+
+    public func followRequests() async throws -> [UserSummary] {
+        try await client.send(APIRequest(.get, "/follow-requests"), as: DataList<UserSummary>.self).data
+    }
+
+    public func answerFollowRequest(from username: String, accept: Bool) async throws {
+        try await client.sendIgnoringResult(APIRequest(.post, "/follow-requests/\(path(username))/\(accept ? "accept" : "decline")"))
+    }
+
+    public func removeFollower(_ username: String) async throws {
+        try await client.sendIgnoringResult(APIRequest(.delete, "/users/\(path(username))/follower"))
+    }
+
+    public func toggleFavorite(_ username: String) async throws -> Bool {
+        struct Result: Decodable { var favorite: Bool }
+        let result: Result = try await client.send(APIRequest(.post, "/users/\(path(username))/favorite"))
+        return result.favorite
+    }
+
+    public func setMuted(_ options: MuteOptions?, username: String) async throws {
+        if let options {
+            try await client.sendIgnoringResult(
+                .json(.post, "/users/\(path(username))/mute", ["posts": options.posts, "stories": options.stories]))
+        } else {
+            try await client.sendIgnoringResult(APIRequest(.delete, "/users/\(path(username))/mute"))
+        }
+    }
+
+    public func setCloseFriend(_ closeFriend: Bool, username: String) async throws {
+        try await client.sendIgnoringResult(APIRequest(closeFriend ? .post : .delete, "/users/\(path(username))/close-friend"))
+    }
+
+    public func closeFriends() async throws -> [UserSummary] {
+        try await client.send(APIRequest(.get, "/me/close-friends"), as: DataList<UserSummary>.self).data
+    }
+
+    public func suggestions() async throws -> [UserSummary] {
+        try await client.send(APIRequest(.get, "/suggestions", query: [URLQueryItem(name: "limit", value: "12")]), as: DataList<UserSummary>.self).data
+    }
+
+    // MARK: Posts and comments
+
+    public func favoritesFeed(cursor: String?) async throws -> Page<Post> {
+        try await client.send(APIRequest(.get, "/feed", query: cursorQuery(cursor) + [URLQueryItem(name: "favorites_only", value: "true")]))
+    }
+
+    public func posts(of username: String, tab: ProfileTab, cursor: String?) async throws -> Page<Post> {
+        try await client.send(
+            APIRequest(.get, "/users/\(path(username))/posts", query: cursorQuery(cursor) + [URLQueryItem(name: "tab", value: tab.rawValue)]))
+    }
+
+    public func ownPosts(_ filter: OwnPostsFilter, cursor: String?) async throws -> Page<Post> {
+        try await client.send(APIRequest(.get, "/posts", query: cursorQuery(cursor) + [URLQueryItem(name: "status", value: filter.rawValue)]))
+    }
+
+    public func unarchivePost(_ id: Int) async throws {
+        try await client.sendIgnoringResult(APIRequest(.post, "/posts/\(id)/unarchive"))
+    }
+
+    public func setPinned(_ pinned: Bool, postID: Int) async throws {
+        try await client.sendIgnoringResult(APIRequest(pinned ? .post : .delete, "/posts/\(postID)/pin"))
+    }
+
+    public func likers(postID: Int) async throws -> [UserSummary] {
+        try await client.send(APIRequest(.get, "/posts/\(postID)/likes", query: [URLQueryItem(name: "limit", value: "100")]), as: DataList<UserSummary>.self).data
+    }
+
+    public func sharePost(_ postID: Int, with usernames: [String], message: String) async throws {
+        let note = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        try await client.sendIgnoringResult(
+            .json(.post, "/posts/\(postID)/share", ["usernames": usernames, "message": note.isEmpty ? nil : note]))
+    }
+
+    public func location(_ name: String, cursor: String?) async throws -> LocationPage {
+        try await client.send(APIRequest(.get, "/locations/\(path(name))", query: cursorQuery(cursor)))
+    }
+
+    public func calendar() async throws -> ContentCalendar {
+        try await client.send(APIRequest(.get, "/calendar"))
+    }
+
+    public func reply(_ body: String, to comment: Comment) async throws -> Comment {
+        // Replies to a reply join the thread it's in: the server keeps one level.
+        try await client.send(
+            .json(.post, "/posts/\(comment.postID)/comments", ["body": body, "parent_id": comment.parentID ?? comment.id]))
+    }
+
+    public func deleteComment(_ id: Int) async throws {
+        try await client.sendIgnoringResult(APIRequest(.delete, "/comments/\(id)"))
+    }
+
+    public func setCommentLiked(_ liked: Bool, commentID: Int) async throws {
+        try await client.sendIgnoringResult(APIRequest(liked ? .post : .delete, "/comments/\(commentID)/like"))
+    }
+
+    public func togglePinnedComment(_ id: Int) async throws {
+        try await client.sendIgnoringResult(APIRequest(.post, "/comments/\(id)/pin"))
+    }
+
+    // MARK: Saved
+
+    public func saved(collectionID: Int?) async throws -> [Post] {
+        let query = collectionID.map { [URLQueryItem(name: "collection_id", value: String($0))] } ?? []
+        return try await client.send(APIRequest(.get, "/saved", query: query), as: DataList<Post>.self).data
+    }
+
+    public func collections() async throws -> [PostCollection] {
+        try await client.send(APIRequest(.get, "/collections"), as: DataList<PostCollection>.self).data
+    }
+
+    public func createCollection(_ name: String) async throws -> PostCollection {
+        try await client.send(.json(.post, "/collections", ["name": name]))
+    }
+
+    public func renameCollection(_ id: Int, to name: String) async throws -> PostCollection {
+        try await client.send(.json(.patch, "/collections/\(id)", ["name": name]))
+    }
+
+    public func deleteCollection(_ id: Int) async throws {
+        try await client.sendIgnoringResult(APIRequest(.delete, "/collections/\(id)"))
+    }
+
+    public func save(_ postID: Int, to collectionID: Int) async throws {
+        try await client.sendIgnoringResult(.json(.post, "/posts/\(postID)/save", ["collection_id": collectionID]))
+    }
+
+    // MARK: Stories and highlights
+
+    public func storyArchive() async throws -> [Story] {
+        try await client.send(APIRequest(.get, "/stories/archive", query: [URLQueryItem(name: "limit", value: "200")]), as: DataList<Story>.self).data
+    }
+
+    public func deleteStory(_ id: Int) async throws {
+        try await client.sendIgnoringResult(APIRequest(.delete, "/stories/\(id)"))
+    }
+
+    public func storyViewers(_ id: Int) async throws -> [StoryViewing] {
+        try await client.send(APIRequest(.get, "/stories/\(id)/viewers"), as: DataList<StoryViewing>.self).data
+    }
+
+    public func reactToStory(_ id: Int, emoji: String) async throws {
+        try await client.sendIgnoringResult(.json(.post, "/stories/\(id)/react", ["emoji": emoji]))
+    }
+
+    public func createHighlight(title: String, storyIDs: [Int]) async throws -> Highlight {
+        try await client.send(.json(.post, "/highlights", ["title": title, "story_ids": storyIDs]))
+    }
+
+    public func updateHighlight(_ id: Int, title: String?, adding: [Int], removing: [Int]) async throws -> Highlight {
+        try await client.send(
+            .json(.patch, "/highlights/\(id)", [
+                "title": title,
+                "add_story_ids": adding.isEmpty ? nil : adding,
+                "remove_story_ids": removing.isEmpty ? nil : removing,
+            ]))
+    }
+
+    public func deleteHighlight(_ id: Int) async throws {
+        try await client.sendIgnoringResult(APIRequest(.delete, "/highlights/\(id)"))
+    }
+
+    // MARK: Messages
+
+    public func startConversation(with usernames: [String], title: String?) async throws -> Conversation {
+        let name = title?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try await client.send(
+            .json(.post, "/conversations", ["usernames": usernames, "title": (name?.isEmpty ?? true) ? nil : name]))
+    }
+
+    public func sendPhoto(_ mediaID: Int, conversationID: Int) async throws -> Message {
+        try await client.send(.json(.post, "/conversations/\(conversationID)/messages", ["media_id": mediaID]))
+    }
+
+    public func reactToMessage(_ id: Int, emoji: String) async throws {
+        try await client.sendIgnoringResult(.json(.post, "/messages/\(id)/react", ["emoji": emoji]))
+    }
+
+    public func unsendMessage(_ id: Int) async throws {
+        try await client.sendIgnoringResult(APIRequest(.delete, "/messages/\(id)"))
     }
 }
 

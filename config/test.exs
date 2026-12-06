@@ -42,4 +42,6 @@ config :phoenix,
   sort_verified_routes_query_params: true
 
 config :aperture, start_publisher: false
+# Push is off unless a test turns it on (with Req.Test standing in for the relay).
+config :aperture, push_relay_url: nil
 config :aperture, media_root: Path.expand("../tmp/test_uploads", __DIR__)

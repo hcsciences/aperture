@@ -20,8 +20,8 @@ public enum SignIn {
 
         public var errorDescription: String? {
             switch self {
-            case .notAperture: "That address answered, but it isn't an Aperture server."
-            case .unsupportedVersion: "This server is newer than the app. Update Aperture and try again."
+            case .notAperture: "That address answered, but it isn't a Tinroll server."
+            case .unsupportedVersion: "This server is newer than the app. Update Tinroll from the App Store and try again."
             case .canceled: "Sign-in was canceled."
             case .stateMismatch, .missingCode: "Sign-in didn't finish. Try again."
             }

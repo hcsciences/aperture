@@ -66,6 +66,7 @@ defmodule Aperture.Accounts.UserToken do
       from token in by_token_and_context_query(hash(token), "session"),
         join: user in assoc(token, :user),
         where: token.inserted_at > ago(@session_validity_in_days, "day"),
+        where: is_nil(user.suspended_at),
         select: {%{user | authenticated_at: token.authenticated_at}, token.inserted_at}
 
     {:ok, query}

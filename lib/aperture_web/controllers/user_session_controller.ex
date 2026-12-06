@@ -27,7 +27,7 @@ defmodule ApertureWeb.UserSessionController do
   @pending_max_age 600
 
   def create(conn, %{"_action" => "registered"} = params) do
-    create(conn, params, "Welcome to Aperture!")
+    create(conn, params, "Welcome to Tinroll!")
   end
 
   def create(conn, params) do

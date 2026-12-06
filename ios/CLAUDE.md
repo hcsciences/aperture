@@ -1,9 +1,10 @@
 # CLAUDE.md — Tinroll, the iPhone app for Aperture
 
-Tinroll is the native SwiftUI client for an Aperture server (the Phoenix app one folder up).
-The app's name is Tinroll; the server stays Aperture (Apple owns the "Aperture" trademark for
-photo software, so it can't be the App Store name). In UI copy, the app is Tinroll and the
-thing you connect to is an Aperture server. iPhone and iPad (and the iPhone Duo, folded or
+Tinroll is the native SwiftUI client for a Tinroll server (the Phoenix app one folder up).
+People see Tinroll everywhere, on the web and in the app; "Aperture" is the code's working
+name and stays in modules, the repo, `ApertureKit` and identifiers (Apple owns the "Aperture"
+trademark for photo software, so it can't be the product name). In UI copy, the app is
+Tinroll and the thing you connect to is a Tinroll server. iPhone and iPad (and the iPhone Duo, folded or
 open), iOS 26+, Swift 6 language mode; portrait on iPhone, every orientation on iPad. Bundle
 `com.hcsciences.tinroll`, team HRZ5TR595Y.
 
@@ -20,8 +21,10 @@ open), iOS 26+, Swift 6 language mode; portrait on iPhone, every orientation on 
 - `Tinroll/`: the app. `App/` (entry, `AppModel`: phase, service, badges), `Design/`
   (palette, date stamp, image pipeline, video, shared components), `Navigation/` (routes,
   per-tab stacks, in-app #tag/@user links), `Features/` (one folder per screen).
-- `TinrollUITests/`: `DemoWalkthroughUITests` (every screen in demo mode; the smoke test and
-  screenshot source) and `LocalServerSignInUITests` (real sign-in; skips unless configured).
+- `TinrollUITests/`: `DemoWalkthroughUITests` (the core screens in demo mode) and
+  `DemoMoreUITests` (everything else: favorites, places, saved collections, the studio,
+  highlights, close friends, follow requests, group messages, reactions), together the smoke
+  test and screenshot source; `LocalServerSignInUITests` (real sign-in; skips unless configured).
 
 ## Commands
 
@@ -32,11 +35,15 @@ swift test --package-path Packages/ApertureKit # the package alone, seconds
 # screenshots of every screen
 xcodebuild -project Tinroll.xcodeproj -scheme Tinroll \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5' -derivedDataPath .build/DerivedData \
-  -only-testing:TinrollUITests/DemoWalkthroughUITests test APERTURE_SCREENSHOTS_DIR=/some/dir
+  -only-testing:TinrollUITests/DemoWalkthroughUITests -only-testing:TinrollUITests/DemoMoreUITests \
+  test APERTURE_SCREENSHOTS_DIR=/some/dir
 
 # real sign-in against `mix phx.server` with the seed data (password from priv/repo/seeds.exs)
 xcodebuild ... -only-testing:TinrollUITests/LocalServerSignInUITests test \
   APERTURE_TEST_SERVER=localhost:4000 APERTURE_TEST_LOGIN=maya APERTURE_TEST_PASSWORD=...
+# optional steps: APERTURE_TEST_OWN_STORY=1 (the account has a live story with a view: "Seen
+# by", then delete it) and APERTURE_TEST_PHOTOS=1 (after `xcrun simctl addmedia <udid> x.jpg`:
+# a photo message and a new profile photo)
 ```
 
 Never run two `xcodebuild` test runs at once; they fight over the simulator.
@@ -80,9 +87,25 @@ this Mac (gate, archive, validate, upload with the team API key). Every push to 
   The sign-in plumbing keeps the server's names (`aperture://oauth`, client `aperture-ios`).
 - American English in code, comments and UI copy.
 
-## Not built yet
+## Push notifications
 
-- Push notifications (needs the relay on Fly.io and an APNs key); badges poll every minute and
-  an open thread every 8 seconds meanwhile.
-- Highlights, close friends, follow requests, blocking/muting, starting a new
-  conversation, changing the profile photo: all on the web for now.
+Servers encrypt each notification for the phone (a key it made, in the shared Keychain group
+`HRZ5TR595Y.com.hcsciences.tinroll.shared`) and send it through HC Sciences' relay to Apple; the
+`TinrollNotifications` extension decrypts it (`PushContent.open`). Settings → Notifications
+turns it on; taps open on the home tab (`PushTarget`, `AppModel.openRequest`). Setup and
+checking: `docs/push-setup.md`. `xcrun simctl push` skips the extension, so it only ever shows
+the generic alert.
+
+## Parity with the web
+
+The app does what the web app does for a person (not the admin and developer pages: agents,
+API tokens, moderation). When the server gains a feature, add it to `ApertureService`, both
+services and a fixture, then a screen and a step in `DemoMoreUITests`.
+
+- In UI tests, feeds and lists are lazy: an element doesn't exist until it scrolls near the
+  screen (`reveal(_:)` scrolls until it does). Scrolling down collapses the tab bar to the
+  current tab; `tab(_:)` taps that to expand it.
+- An alert's `isPresented` binding clears its state as it closes, before a button's `Task`
+  runs: copy what the task needs first (see `SavedView`).
+- The demo's own stories are past ones (for highlights), so "Seen by" on your own story only
+  shows against a server.

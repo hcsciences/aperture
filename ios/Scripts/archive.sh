@@ -10,6 +10,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PROVISIONING_PROFILE_NAME="${PROVISIONING_PROFILE_NAME:-Tinroll App Store}"
+# The notification extension (com.hcsciences.tinroll.notifications) has its own profile.
+NOTIFICATIONS_PROFILE_NAME="${NOTIFICATIONS_PROFILE_NAME:-Tinroll Notifications App Store}"
 TEAM_ID="${TEAM_ID:-HRZ5TR595Y}"
 BUNDLE_ID="${BUNDLE_ID:-com.hcsciences.tinroll}"
 # Every upload needs a build number no earlier upload used. The UTC minute always goes up and
@@ -45,7 +47,8 @@ xcodebuild \
   CODE_SIGN_STYLE=Manual \
   DEVELOPMENT_TEAM="$TEAM_ID" \
   CODE_SIGN_IDENTITY="Apple Distribution" \
-  PROVISIONING_PROFILE_SPECIFIER="$PROVISIONING_PROFILE_NAME" \
+  TINROLL_PROFILE="$PROVISIONING_PROFILE_NAME" \
+  NOTIFICATIONS_PROFILE="$NOTIFICATIONS_PROFILE_NAME" \
   archive
 
 cat > "$EXPORT_OPTIONS" <<PLIST
@@ -65,6 +68,8 @@ cat > "$EXPORT_OPTIONS" <<PLIST
     <dict>
         <key>${BUNDLE_ID}</key>
         <string>${PROVISIONING_PROFILE_NAME}</string>
+        <key>${BUNDLE_ID}.notifications</key>
+        <string>${NOTIFICATIONS_PROFILE_NAME}</string>
     </dict>
     <key>uploadSymbols</key>
     <true/>

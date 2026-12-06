@@ -42,7 +42,7 @@ defmodule Aperture.Accounts do
   def get_user_by_email_and_password(email, password)
       when is_binary(email) and is_binary(password) do
     user = Repo.get_by(User, email: email)
-    if User.valid_password?(user, password), do: user
+    if User.valid_password?(user, password) and not User.suspended?(user), do: user
   end
 
   @doc """
@@ -57,7 +57,7 @@ defmodule Aperture.Accounts do
         do: Repo.get_by(User, email: login),
         else: Repo.get_by(User, username: login)
 
-    if User.valid_password?(user, password), do: user
+    if User.valid_password?(user, password) and not User.suspended?(user), do: user
   end
 
   @doc "Gets a user by username or email, without checking a password."
@@ -73,9 +73,12 @@ defmodule Aperture.Accounts do
 
   def get_user_by_login(_), do: nil
 
-  @doc "Gets a user by username (case-insensitive)."
+  @doc "Gets an active user by username (case-insensitive). Suspended accounts read as missing."
   def get_user_by_username(username) when is_binary(username) do
-    Repo.get_by(User, username: String.trim_leading(username, "@"))
+    Repo.one(
+      from u in User,
+        where: u.username == ^String.trim_leading(username, "@") and is_nil(u.suspended_at)
+    )
   end
 
   def get_user_by_username!(username) do
@@ -87,7 +90,10 @@ defmodule Aperture.Accounts do
   @doc "Fetches users by usernames, ignoring unknown names."
   def list_users_by_usernames(usernames) when is_list(usernames) do
     names = usernames |> Enum.map(&String.trim_leading(&1, "@")) |> Enum.uniq()
-    if names == [], do: [], else: Repo.all(from u in User, where: u.username in ^names)
+
+    if names == [],
+      do: [],
+      else: Repo.all(from u in User, where: u.username in ^names and is_nil(u.suspended_at))
   end
 
   @doc "Searches users by username or display name."
@@ -98,6 +104,7 @@ defmodule Aperture.Accounts do
       []
     else
       from(u in User,
+        where: is_nil(u.suspended_at),
         where:
           fragment("instr(lower(?), lower(?)) > 0", u.username, ^q) or
             fragment("instr(lower(coalesce(?, '')), lower(?)) > 0", u.name, ^q),
@@ -118,7 +125,7 @@ defmodule Aperture.Accounts do
       from(f in Aperture.Social.Follow, where: f.follower_id == ^id, select: f.followee_id)
 
     from(u in User,
-      where: u.id != ^id and u.id not in subquery(following),
+      where: u.id != ^id and u.id not in subquery(following) and is_nil(u.suspended_at),
       order_by: [desc: u.followers_count, desc: u.posts_count, desc: u.inserted_at],
       limit: ^limit
     )
@@ -294,6 +301,7 @@ defmodule Aperture.Accounts do
       from t in ApiToken,
         join: u in assoc(t, :user),
         where: t.token_hash == ^ApiToken.hash(plaintext) and is_nil(t.revoked_at),
+        where: is_nil(u.suspended_at),
         where: not is_nil(t.expires_at) and t.expires_at > ^now,
         select: {t, u}
 
@@ -665,6 +673,54 @@ defmodule Aperture.Accounts do
         Audit.security(user, "role_changed_by_admin", metadata: %{role: role, by: admin.id})
         {:ok, user}
       end
+    end
+  end
+
+  @doc """
+  Suspends an account: it can't sign in, every session, device and agent token
+  it has is ended, and its profile, posts, stories and comments are hidden from
+  everyone else. Admins can't be suspended (remove admin first).
+  """
+  def suspend_user(actor, %User{} = user) do
+    with %User{} = admin <- current_admin(actor) || {:error, :forbidden},
+         %User{role: "member", suspended_at: nil} = user <-
+           Repo.get!(User, user.id) || {:error, :forbidden} do
+      now = DateTime.utc_now(:second)
+
+      sessions = list_user_sessions(user)
+
+      {:ok, user} =
+        Repo.transact(fn ->
+          Repo.delete_all(from t in UserToken, where: t.user_id == ^user.id)
+          revoke_all_api_tokens(user)
+          Aperture.Devices.revoke_all(user)
+          user |> Ecto.Changeset.change(suspended_at: now) |> Repo.update()
+        end)
+
+      # Open pages drop at once rather than at their next request.
+      ApertureWeb.UserAuth.disconnect_sessions(sessions)
+
+      Audit.security(admin, "account_suspended", target_type: "user", target_id: user.id)
+      Audit.security(user, "suspended_by_admin", metadata: %{by: admin.id})
+      {:ok, user}
+    else
+      %User{} -> {:error, :forbidden}
+      error -> error
+    end
+  end
+
+  @doc "Lifts a suspension. The person signs in again as usual."
+  def unsuspend_user(actor, %User{} = user) do
+    case current_admin(actor) do
+      %User{} = admin ->
+        {:ok, user} =
+          Repo.get!(User, user.id) |> Ecto.Changeset.change(suspended_at: nil) |> Repo.update()
+
+        Audit.security(admin, "account_unsuspended", target_type: "user", target_id: user.id)
+        {:ok, user}
+
+      nil ->
+        {:error, :forbidden}
     end
   end
 

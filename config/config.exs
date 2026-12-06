@@ -25,6 +25,9 @@ config :aperture,
   generators: [timestamp_type: :utc_datetime]
 
 # Configure the endpoint
+# HC Sciences' push relay (see Aperture.Push). It runs on the public demo server.
+config :aperture, :push_relay_url, "https://tinroll-demo.fly.dev/relay/v1/push"
+
 config :aperture, ApertureWeb.Endpoint,
   url: [host: "localhost"],
   adapter: Bandit.PhoenixAdapter,

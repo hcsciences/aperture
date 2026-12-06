@@ -199,6 +199,7 @@ defmodule Aperture.Devices do
       from g in DeviceGrant,
         join: u in assoc(g, :user),
         where: g.access_token_hash == ^hash(token) and is_nil(g.revoked_at),
+        where: is_nil(u.suspended_at),
         where: g.access_expires_at > ^now,
         select: {g, u}
 
