@@ -25,6 +25,18 @@ defmodule Aperture.StoriesTest do
     assert [_] = Stories.list_scheduled_stories(owner)
   end
 
+  test "deleting a story removes it, its media and the files", %{owner: owner, viewer: viewer} do
+    story = story_fixture(owner) |> Aperture.Repo.preload(:media)
+    file = Path.join(Aperture.Media.root(), story.media.path)
+    assert File.exists?(file)
+
+    assert {:ok, _} = Stories.delete_story(owner, story)
+    refute Aperture.Repo.get(Aperture.Stories.Story, story.id)
+    refute Aperture.Repo.get(Aperture.Media.Asset, story.media.id)
+    refute File.exists?(file)
+    assert {:error, :forbidden} = Stories.delete_story(viewer, story)
+  end
+
   test "viewing marks stories seen", %{owner: owner, viewer: viewer} do
     story = story_fixture(owner)
     Stories.mark_viewed(viewer, story)

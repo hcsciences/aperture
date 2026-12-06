@@ -69,8 +69,10 @@ defmodule Aperture.Stories do
   def delete_story(%User{id: uid}, %Story{user_id: uid} = story) do
     story = Repo.preload(story, :media)
 
+    # The database deletes the media row with the story (on delete cascade); only the files
+    # are left to remove. Deleting the row again here raised a stale-entry error.
     with {:ok, _} <- Repo.delete(story) do
-      if story.media, do: Media.delete_asset(story.media)
+      if story.media, do: Media.delete_files(story.media)
       {:ok, story}
     end
   end
