@@ -1,0 +1,54 @@
+name: iOS
+
+# The Tinroll gate (package tests, then the walkthrough on an iPhone and an iPad) on every push
+# to main and every pull request that touches the app.
+#
+# GitHub's own Macs, not the org's Mac mini: this repo is public, GitHub-hosted runners are free
+# for public repos, and the org's runner group doesn't take public repos (code from one would
+# run on the Mac mini). Every run gets a fresh machine.
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Verify
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      # The newest Xcode 26 on the image. Hosted runners have passwordless sudo.
+      - name: Select Xcode
+        run: |
+          XCODE="$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)"
+          sudo xcode-select -switch "$XCODE"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+
+      - name: List available simulators
+        run: xcrun simctl list devices available
+
+      # test.sh picks an iPhone 17 Pro and an iPad Pro 11-inch on the newest iOS installed.
+      - name: Verify
+        run: bash ios/Scripts/test.sh
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: ios/.build/TestResults.xcresult
+          retention-days: 7

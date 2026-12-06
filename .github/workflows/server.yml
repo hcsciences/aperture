@@ -1,0 +1,56 @@
+name: Server
+
+# The server's precommit checks (warnings as errors, formatting, Sobelow, dependency audit,
+# tests) on every push to main and every pull request that touches it. Free Linux runners.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['ios/**', 'deploy/fly/**', '**.md', '.github/workflows/ios.yml', '.github/workflows/testflight.yml']
+  pull_request:
+    paths-ignore: ['ios/**', 'deploy/fly/**', '**.md', '.github/workflows/ios.yml', '.github/workflows/testflight.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: mix precommit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v5
+
+      # The Erlang and Elixir in .tool-versions, exactly.
+      - uses: erlef/setup-beam@v1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+
+      # The media tests check that location is stripped from uploads, which needs ffmpeg.
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            _build
+          key: mix-${{ runner.os }}-${{ hashFiles('.tool-versions', 'mix.lock') }}
+          restore-keys: mix-${{ runner.os }}-
+
+      - run: mix deps.get
+
+      # precommit formats in place; here an unformatted file should fail instead.
+      - run: mix format --check-formatted
+
+      - run: mix precommit
+
+      # precommit also unlocks unused deps: a change to mix.lock means it wasn't committed.
+      - name: Nothing changed
+        run: git diff --exit-code

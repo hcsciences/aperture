@@ -47,8 +47,10 @@ with `APERTURE_SCREENSHOTS_DIR` (the test captures the largest display). iOS 27 
 button into a toolbar and the tabs out of a tab bar; the walkthrough's `goBack()`/`tab()`
 handle both.
 
-TestFlight: `VERSION=v1.0.0 bash Scripts/release.sh` (gate, archive, validate, upload with the
-team API key). Signing, the App ID and the app record are in `docs/testflight-setup.md`;
+TestFlight: push a `tinroll-v1.0.1` tag and GitHub Actions does it (`.github/workflows/testflight.yml`,
+on GitHub's Macs since the repo is public); or `VERSION=v1.0.0 bash Scripts/release.sh` from
+this Mac (gate, archive, validate, upload with the team API key). Every push to main that touches
+`ios/` runs the gate in `ios.yml`. Signing, the App ID and the app record are in `docs/testflight-setup.md`;
 `Scripts/store/asc.sh` calls the App Store Connect API.
 
 ## Rules

@@ -1,7 +1,11 @@
 # TestFlight setup
 
 The one-time account and signing setup behind `Scripts/archive.sh` and `Scripts/upload.sh`, and
-how to redo it when signing expires. Releasing is one command:
+how to redo it when signing expires. A release is a tag, built by GitHub Actions:
+
+    git tag tinroll-v1.0.1 && git push origin tinroll-v1.0.1
+
+or, from this Mac, one command:
 
     VERSION=v1.0.0 bash ios/Scripts/release.sh     # gate, archive, validate, upload
 
@@ -36,6 +40,41 @@ The marketing version comes from `VERSION` (a tag like `v1.0.1`) or else `projec
 Decode `data.attributes.profileContent` (base64) into
 `~/Library/MobileDevice/Provisioning Profiles/<uuid>.mobileprovision`. Delete the old profile
 first or give the new one another name: `Scripts/archive.sh` signs by profile *name*.
+
+## CI (GitHub Actions)
+
+Three workflows in `.github/workflows/`, the same shape as the other hcsciences apps':
+
+- `ios.yml`: the gate (`Scripts/test.sh`) on every push to main and pull request that touches
+  `ios/`. A failed run keeps its `TestResults.xcresult` as an artifact for a week.
+- `testflight.yml`: a `tinroll-v*` tag (or a manual run, with a version and an option to skip
+  the gate) runs the gate, archives, validates and uploads. The archive and its dSYMs are kept
+  for 30 days. The build number stays the UTC minute, so CI and laptop builds share one sequence.
+- `server.yml`: `mix precommit` for the Phoenix app on Linux.
+
+They run on GitHub's own Macs, not the org's Mac mini that kinesse and anna-cora-world use: this
+repo is public, GitHub-hosted runners are free for public repos, and the org's runner group
+refuses public repos (a self-hosted runner would put the Mac mini in reach of public code).
+Fork pull requests run the gate without any secrets; only someone who can push a tag can sign.
+
+### Secrets
+
+Eight repository secrets, the same names as kinesse's. The certificate is the shared Apple
+Distribution one (`69T8TTT8UD`), so its `.p12` and password can be kinesse's; only the profile is
+Tinroll's own. To make a `.p12`: Keychain Access → My Certificates → "Apple Distribution:
+… (HRZ5TR595Y)" → Export, with a password.
+
+    R=hcsciences/aperture
+    base64 -i /path/to/dist.p12 | gh secret set BUILD_CERTIFICATE_BASE64 -R $R
+    gh secret set P12_PASSWORD -R $R                      # asks for the .p12's password
+    openssl rand -base64 24 | gh secret set KEYCHAIN_PASSWORD -R $R   # a scratch value
+    base64 -i ~/Documents/tinroll-signing/Tinroll_App_Store.mobileprovision | gh secret set PROVISIONING_PROFILE_BASE64 -R $R
+    gh secret set PROVISIONING_PROFILE_NAME -R $R --body "Tinroll App Store"
+    gh secret set ASC_KEY_ID -R $R --body 7PDL8D66CC
+    gh secret set ASC_ISSUER_ID -R $R < ~/.appstoreconnect/issuer_id
+    gh secret set ASC_KEY_P8 -R $R < ~/.appstoreconnect/private_keys/AuthKey_7PDL8D66CC.p8
+
+When the profile is redone (above), update `PROVISIONING_PROFILE_BASE64` too.
 
 ## The demo server for App Review
 
