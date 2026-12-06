@@ -15,7 +15,7 @@ or, from this Mac, one command:
 - **App ID** `com.hcsciences.tinroll` ("Tinroll", ID `TP63F5VWF2`), registered 2026-12-05 through
   the App Store Connect API (`Scripts/store/asc.sh`). No capabilities yet; push adds one later.
 - **Profile** `Tinroll App Store` (`97ZWCDH896`, App Store type), made the same day with the API
-  for the shared Apple Distribution certificate `69T8TTT8UD` (serial `45C906B2…`). Installed in
+  for the shared Apple Distribution certificate `69T8TTT8UD` (serial `045C906B…`). Installed in
   `~/Library/MobileDevice/Provisioning Profiles/`, with a copy in `~/Documents/tinroll-signing/`.
   **Both expire 2027-08-23**, the same day as the other apps' signing.
 - **App record** `6843373827`: store name **Tinroll**, SKU `tinroll-001`, English (U.S.), full
@@ -59,20 +59,33 @@ Fork pull requests run the gate without any secrets; only someone who can push a
 
 ### Secrets
 
-Eight repository secrets, the same names as kinesse's. The certificate is the shared Apple
-Distribution one (`69T8TTT8UD`), so its `.p12` and password can be kinesse's; only the profile is
-Tinroll's own. To make a `.p12`: Keychain Access → My Certificates → "Apple Distribution:
-… (HRZ5TR595Y)" → Export, with a password.
+Eight repository secrets, the same names as the other apps'. Four aren't credentials and are set
+(2026-12-06): `PROVISIONING_PROFILE_BASE64`, `PROVISIONING_PROFILE_NAME` (read from the profile
+file, so no typo creeps in), `ASC_KEY_ID`, `ASC_ISSUER_ID`. The other four carry keys, so run
+these yourself, **in Terminal.app**: the last asks for the `.p12`'s password without showing it
+(with `!` in Claude Code it can't ask, and saves an empty one).
 
     R=hcsciences/aperture
-    base64 -i /path/to/dist.p12 | gh secret set BUILD_CERTIFICATE_BASE64 -R $R
-    gh secret set P12_PASSWORD -R $R                      # asks for the .p12's password
-    openssl rand -base64 24 | gh secret set KEYCHAIN_PASSWORD -R $R   # a scratch value
-    base64 -i ~/Documents/tinroll-signing/Tinroll_App_Store.mobileprovision | gh secret set PROVISIONING_PROFILE_BASE64 -R $R
-    gh secret set PROVISIONING_PROFILE_NAME -R $R --body "Tinroll App Store"
-    gh secret set ASC_KEY_ID -R $R --body 7PDL8D66CC
-    gh secret set ASC_ISSUER_ID -R $R < ~/.appstoreconnect/issuer_id
+    base64 -i ~/Downloads/dist.p12 | gh secret set BUILD_CERTIFICATE_BASE64 -R $R
+    openssl rand -hex 24 | tr -d '\n' | gh secret set KEYCHAIN_PASSWORD -R $R
     gh secret set ASC_KEY_P8 -R $R < ~/.appstoreconnect/private_keys/AuthKey_7PDL8D66CC.p8
+    gh secret set P12_PASSWORD -R $R          # the dist.p12 password
+    gh secret list -R $R                      # eight names
+
+The `.p12` is the shared certificate the Tinroll profile is bound to: "Apple Distribution: Gregory
+Mundy (HRZ5TR595Y)", serial `045C906B…`, expiring **Aug 22, 2027 at 9:31:18 PM** (there are two
+with that name; the other expires at 9:17:51 PM). To export it again: Keychain Access → login →
+My Certificates → that one → Export → `.p12`, with a new password. Check the password with macOS
+before tagging, since that's what the build uses:
+
+    read -rs "PW?dist.p12 password: "; echo            # zsh (Terminal's shell)
+    security create-keychain -p x /tmp/check.keychain-db
+    security import ~/Downloads/dist.p12 -P "$PW" -k /tmp/check.keychain-db -A && echo OK
+    security find-certificate -a -p /tmp/check.keychain-db | openssl x509 -noout -serial -enddate
+    security delete-keychain /tmp/check.keychain-db; unset PW
+
+`1 identity imported.` and `OK` mean the password is right and the key is there; the serial and
+date should read `045C906B241E48D43CFF57BF66E92094` and `Aug 23 01:31:18 2027 GMT`.
 
 When the profile is redone (above), update `PROVISIONING_PROFILE_BASE64` too.
 

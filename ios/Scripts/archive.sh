@@ -27,6 +27,8 @@ rm -rf "$ARCHIVE" "$EXPORT_DIR" "$EXPORT_OPTIONS"
 mkdir -p .build
 xcodegen generate
 
+# Expanded as ${extra[@]+...}: macOS's /bin/bash 3.2 (a CI runner's bash) calls an empty
+# array unbound under `set -u`.
 extra=()
 if [ -n "$VERSION" ]; then extra+=(MARKETING_VERSION="${VERSION#v}"); fi
 
@@ -39,7 +41,7 @@ xcodebuild \
   -derivedDataPath "$DERIVED_DATA" \
   -archivePath "$ARCHIVE" \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-  "${extra[@]}" \
+  ${extra[@]+"${extra[@]}"} \
   CODE_SIGN_STYLE=Manual \
   DEVELOPMENT_TEAM="$TEAM_ID" \
   CODE_SIGN_IDENTITY="Apple Distribution" \

@@ -66,6 +66,12 @@ if [[ "${APERTURE_IPAD_DESTINATION:-}" != "none" ]]; then
   DESTINATIONS+=(-destination "$APERTURE_IPAD_DESTINATION")
 fi
 
+# On CI (GitHub sets CI=true) a failed UI test gets one more try: a shared runner is about
+# 2.5x slower than a Mac on a desk, and its simulator sometimes times out answering a query.
+# A real failure fails twice. Local runs stay strict.
+RETRY=()
+if [[ "${CI:-}" == "true" ]]; then RETRY=(-retry-tests-on-failure -test-iterations 2); fi
+
 # Cleared immediately before the run: xcodebuild refuses to overwrite a result bundle.
 rm -rf "$RESULT_BUNDLE"
 
@@ -74,4 +80,5 @@ xcodebuild -project Tinroll.xcodeproj -scheme Tinroll \
   "${DESTINATIONS[@]}" -disable-concurrent-destination-testing \
   -derivedDataPath "$DERIVED_DATA" \
   -resultBundlePath "$RESULT_BUNDLE" \
+  ${RETRY[@]+"${RETRY[@]}"} \
   test
