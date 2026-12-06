@@ -128,15 +128,27 @@ struct LoopingVideoView: View {
     }
 }
 
-/// A bare AVPlayerLayer: no controls, fills its frame.
+/// A bare AVPlayerLayer: no controls, fills its frame. Transparent until it draws a frame;
+/// `onReady` says when it does.
 struct VideoSurface: UIViewRepresentable {
     var player: AVPlayer
     var fills = true
+    var onReady: (@MainActor () -> Void)?
 
     func makeUIView(context: Context) -> PlayerView {
         let view = PlayerView()
         view.playerLayer.videoGravity = fills ? .resizeAspectFill : .resizeAspect
         view.playerLayer.player = player
+        if let onReady {
+            if view.playerLayer.isReadyForDisplay {
+                Task { @MainActor in onReady() }
+            } else {
+                view.readyObservation = view.playerLayer.observe(\.isReadyForDisplay) { layer, _ in
+                    guard layer.isReadyForDisplay else { return }
+                    Task { @MainActor in onReady() }
+                }
+            }
+        }
         return view
     }
 
@@ -147,6 +159,7 @@ struct VideoSurface: UIViewRepresentable {
     final class PlayerView: UIView {
         override class var layerClass: AnyClass { AVPlayerLayer.self }
         var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+        var readyObservation: NSKeyValueObservation?
     }
 }
 

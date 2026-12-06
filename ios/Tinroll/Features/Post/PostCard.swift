@@ -369,8 +369,11 @@ struct MediaCarousel: View {
             }
             .pinchToZoom {
                 guard let item = current else { return nil }
-                if item.isVideo { return handle.player.map { .video($0) } ?? .image(item.posterURL ?? item.thumbnailURL) }
-                return .image(item.url)
+                // The sizes MediaItemView and LoopingVideoView draw at, so the cache has them.
+                if item.isVideo {
+                    return handle.player.map { .video($0) } ?? .image(item.posterURL ?? item.thumbnailURL, maxSize: 1200)
+                }
+                return .image(item.url, maxSize: 1200)
             }
             .contentShape(.rect)
             .onTapGesture(count: 2, perform: onDoubleTap)

@@ -1,17 +1,31 @@
+import ApertureKit
 import AVFoundation
 import SwiftUI
 import UIKit
+
+/// What a view offers to pinch: the picture it shows (its address and the size it's drawn at,
+/// which is how the image cache finds the copy already decoded), or the playing video.
+enum ZoomSource {
+    case image(URL?, maxSize: CGFloat)
+    case video(AVPlayer)
+}
 
 /// A photo or video being pinched. The root's `ZoomLayer` draws it again above everything,
 /// scaled from between the fingers and following them, while the original hides; letting go
 /// springs it back into place, as Instagram does.
 struct ZoomState {
     enum Content {
-        case image(URL?)
+        /// The very picture on screen, already decoded, so the copy shows on its first frame.
+        case image(UIImage)
+        case demo(seed: Int, label: String)
         case video(AVPlayer)
     }
 
     var content: Content
+    /// Whether the copy is drawing. Until then the original stays visible: a new player view
+    /// is blank (and transparent) until its first frame, and hiding the original sooner
+    /// flashed the screen.
+    var ready: Bool
     /// Where the original sits, in global coordinates.
     var frame: CGRect
     /// The point between the fingers when the pinch began, within the frame.
@@ -21,16 +35,17 @@ struct ZoomState {
 }
 
 extension View {
-    /// Pinch to zoom whatever `content` says is showing (nil: nothing to zoom).
-    func pinchToZoom(_ content: @escaping () -> ZoomState.Content?) -> some View {
-        modifier(PinchToZoom(zoomContent: content))
+    /// Pinch to zoom whatever `source` says is showing (nil: nothing to zoom).
+    func pinchToZoom(_ source: @escaping () -> ZoomSource?) -> some View {
+        modifier(PinchToZoom(source: source))
     }
 }
 
 private struct PinchToZoom: ViewModifier {
-    var zoomContent: () -> ZoomState.Content?
+    var source: () -> ZoomSource?
 
     @Environment(AppModel.self) private var app
+    @Environment(\.displayScale) private var displayScale
     @State private var frame: CGRect = .zero
     @State private var start: CGPoint = .zero
     @State private var zooming = false
@@ -41,18 +56,18 @@ private struct PinchToZoom: ViewModifier {
         content
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
             // Nearly invisible rather than hidden, so the pinch in progress keeps its touches.
-            .opacity(zooming ? 0.001 : 1)
+            .opacity(zooming && app.zoom?.ready == true ? 0.001 : 1)
             .gesture(PinchRecognizer(changed: pinched))
     }
 
     private func pinched(_ pinch: UIPinchGestureRecognizer) {
         switch pinch.state {
         case .began:
-            guard let shown = zoomContent(), frame.width > 0, frame.height > 0 else { return }
+            guard let shown = content(), frame.width > 0, frame.height > 0 else { return }
             let at = pinch.location(in: nil)
             start = at
             app.zoom = ZoomState(
-                content: shown, frame: frame,
+                content: shown, ready: !isVideo(shown), frame: frame,
                 anchor: UnitPoint(x: (at.x - frame.minX) / frame.width, y: (at.y - frame.minY) / frame.height))
             zooming = true
             stilled = scrollViews(above: pinch.view).filter(\.isScrollEnabled)
@@ -74,6 +89,25 @@ private struct PinchToZoom: ViewModifier {
                 zooming = false
             }
         }
+    }
+
+    /// The source as the zoom layer draws it. A picture that isn't decoded yet (still loading)
+    /// isn't zoomed: there'd be nothing to show.
+    private func content() -> ZoomState.Content? {
+        switch source() {
+        case .image(let url, let maxSize):
+            guard let url else { return nil }
+            if let demo = DemoImage.parse(url) { return .demo(seed: demo.seed, label: demo.label) }
+            return ImagePipeline.shared.cached(url, maxPixelSize: maxSize * displayScale).map { .image($0) }
+        case .video(let player):
+            return .video(player)
+        case nil:
+            return nil
+        }
+    }
+
+    private func isVideo(_ content: ZoomState.Content) -> Bool {
+        if case .video = content { true } else { false }
     }
 
     private func scrollViews(above view: UIView?) -> [UIScrollView] {
@@ -110,8 +144,12 @@ struct ZoomLayer: View {
                 Color.black.opacity(min(0.7, (zoom.scale - 1) * 0.6))
                 Group {
                     switch zoom.content {
-                    case .image(let url): RemoteImage(url: url, maxSize: 2000)
-                    case .video(let player): VideoSurface(player: player)
+                    case .image(let image):
+                        Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
+                    case .demo(let seed, let label):
+                        DemoArtwork(seed: seed, label: label)
+                    case .video(let player):
+                        VideoSurface(player: player) { app.zoom?.ready = true }
                     }
                 }
                 .frame(width: zoom.frame.width, height: zoom.frame.height)
