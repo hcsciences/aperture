@@ -1,7 +1,11 @@
 name: iOS
 
-# The Tinroll gate (package tests, then the walkthrough on an iPhone and an iPad) on every push
-# to main and every pull request that touches the app.
+# The Tinroll gate (package tests, then the UI tests on an iPhone and an iPad) on every push
+# to main and every pull request that touches the app's code. Docs, the store listing and its
+# screenshots don't start it.
+#
+# Split across four Macs that run at once (each device × the two halves of the UI tests),
+# about 12 minutes instead of 30 one after another. The package tests ride along with one.
 #
 # GitHub's own Macs, not the org's Mac mini: this repo is public, GitHub-hosted runners are free
 # for public repos, and the org's runner group doesn't take public repos (code from one would
@@ -9,9 +13,14 @@ name: iOS
 on:
   push:
     branches: [main]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: &paths
+      - 'ios/**'
+      - '!ios/**/*.md'
+      - '!ios/docs/**'
+      - '!ios/store/**'
+      - '.github/workflows/ios.yml'
   pull_request:
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: *paths
 
 permissions:
   contents: read
@@ -22,9 +31,27 @@ concurrency:
 
 jobs:
   test:
-    name: Verify
+    name: Verify (${{ matrix.name }})
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      # Every part reports, even when another fails.
+      fail-fast: false
+      matrix:
+        include:
+          - name: iPhone, walkthrough
+            devices: iphone
+            suites: DemoWalkthroughUITests LocalServerSignInUITests
+            package: true
+          - name: iPhone, more
+            devices: iphone
+            suites: DemoMoreUITests
+          - name: iPad, walkthrough
+            devices: ipad
+            suites: DemoWalkthroughUITests LocalServerSignInUITests
+          - name: iPad, more
+            devices: ipad
+            suites: DemoMoreUITests
     steps:
       - uses: actions/checkout@v5
 
@@ -41,14 +68,19 @@ jobs:
       - name: List available simulators
         run: xcrun simctl list devices available
 
-      # test.sh picks an iPhone 17 Pro and an iPad Pro 11-inch on the newest iOS installed.
+      # test.sh picks an iPhone 17 Pro or an iPad Pro 11-inch on the newest iOS installed, and
+      # boots it while it builds.
       - name: Verify
+        env:
+          APERTURE_DEVICES: ${{ matrix.devices }}
+          APERTURE_SUITES: ${{ matrix.suites }}
+          APERTURE_SKIP_PACKAGE_TESTS: ${{ matrix.package && '0' || '1' }}
         run: bash ios/Scripts/test.sh
 
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-${{ matrix.devices }}-${{ strategy.job-index }}
           path: ios/.build/TestResults.xcresult
           retention-days: 7

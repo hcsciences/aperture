@@ -5,6 +5,9 @@ name: TestFlight
 #
 #     git tag tinroll-v1.0.1 && git push origin tinroll-v1.0.1
 #
+# Push main first, then tag that commit: the tag's build reuses the iOS gate's result instead of
+# running the tests again (see the gate job), so a release takes minutes once main is green.
+#
 # On GitHub's Macs, for the reasons in ios.yml. Fork pull requests never see these secrets, and
 # only someone who can push tags can start this.
 on:
@@ -23,14 +26,61 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: testflight
   cancel-in-progress: false
 
 jobs:
+  # The usual release is "push main, then tag that commit", which starts the iOS workflow's
+  # gate too. Rather than run the same tests twice on two Macs, this waits (on a cheap Linux
+  # runner) for that run and takes its result. Only when there's none for this commit (it
+  # didn't touch ios/, or a newer push canceled it) does the Mac below run the gate itself.
+  gate:
+    name: Gate for this commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    outputs:
+      verified: ${{ steps.find.outputs.verified }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKIP: ${{ inputs.skip_tests == true }}
+        run: |
+          set -euo pipefail
+          if [ "$SKIP" = "true" ]; then
+            echo "Skipping the gate, as asked."; echo "verified=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          runs() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=5" \
+              --jq '.workflow_runs | sort_by(.run_attempt) | reverse | .[0] // empty | "\(.status) \(.conclusion) \(.html_url)"'
+          }
+          # A push and a tag pushed together: give the push's run a minute to appear.
+          for _ in $(seq 1 6); do run="$(runs)"; [ -n "$run" ] && break; sleep 10; done
+          if [ -z "$run" ]; then
+            echo "No iOS gate ran for $GITHUB_SHA; the Mac will run it."
+            echo "verified=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "Waiting for the iOS gate: ${run##* }"
+          while [ "${run%% *}" != "completed" ]; do sleep 30; run="$(runs)"; done
+          read -r _ conclusion url <<< "$run"
+          case "$conclusion" in
+            success)
+              echo "The iOS gate passed for this commit: $url"
+              echo "verified=true" >> "$GITHUB_OUTPUT" ;;
+            cancelled|skipped)
+              echo "The iOS gate was $conclusion; the Mac will run it."
+              echo "verified=false" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "::error::The iOS gate failed for this commit ($url). Fix it, then tag the fixed commit."
+              exit 1 ;;
+          esac
+
   testflight:
     name: Archive and upload
+    needs: gate
     runs-on: macos-26
     timeout-minutes: 90
     env:
@@ -59,9 +109,10 @@ jobs:
       - name: Install XcodeGen
         run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
 
-      # A build going to testers gets the same gate main does.
+      # A build going to testers gets the same gate main does: the iOS workflow's result for
+      # this commit (see the gate job), or this run when there isn't one.
       - name: Verify
-        if: inputs.skip_tests != true
+        if: needs.gate.outputs.verified != 'true'
         run: bash ios/Scripts/test.sh
 
       - name: Import signing assets

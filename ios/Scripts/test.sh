@@ -10,6 +10,12 @@
 # APERTURE_IPAD_DESTINATION=none skips the iPad:
 #     APERTURE_DESTINATION='platform=iOS Simulator,id=<udid>' bash ios/Scripts/test.sh
 #
+# CI splits the run across machines (see .github/workflows/ios.yml) with:
+#     APERTURE_DEVICES=iphone|ipad|both   which simulators (default both)
+#     APERTURE_SUITES="DemoMoreUITests"   only these UI test classes (default: every test)
+#     APERTURE_SKIP_PACKAGE_TESTS=1       leave the package tests to another machine
+# Run with none of them, it's the whole gate, as before.
+#
 # The iPhone Duo isn't here: no script can fold or open its simulator, so check it by hand
 # (see ios/CLAUDE.md).
 set -euo pipefail
@@ -21,12 +27,6 @@ cd "$(dirname "$0")/.."
 DERIVED_DATA=".build/DerivedData"
 RESULT_BUNDLE=".build/TestResults.xcresult"
 
-# Seconds on the Mac, no simulator: decoding, sign-in, token refresh, demo data.
-swift test --package-path Packages/ApertureKit
-
-# The generated .pbxproj lists sources explicitly; a file added since the last generate is
-# invisible without this.
-xcodegen generate
 
 # A simulator by exact name on the newest iOS runtime that has one, else the first whose name
 # starts with the fallback. Pinning by id keeps a loosely matching name from selecting a beta.
@@ -59,12 +59,46 @@ destination_for() {
   echo "platform=iOS Simulator,id=$udid"
 }
 
-APERTURE_DESTINATION="${APERTURE_DESTINATION:-$(destination_for "iPhone 17 Pro" "iPhone")}"
-DESTINATIONS=(-destination "$APERTURE_DESTINATION")
+DEVICES="${APERTURE_DEVICES:-both}"
+if [[ "$DEVICES" == "ipad" ]]; then APERTURE_DESTINATION="${APERTURE_DESTINATION:-none}"; fi
+if [[ "$DEVICES" == "iphone" ]]; then APERTURE_IPAD_DESTINATION="${APERTURE_IPAD_DESTINATION:-none}"; fi
+
+DESTINATIONS=()
+if [[ "${APERTURE_DESTINATION:-}" != "none" ]]; then
+  APERTURE_DESTINATION="${APERTURE_DESTINATION:-$(destination_for "iPhone 17 Pro" "iPhone")}"
+  DESTINATIONS+=(-destination "$APERTURE_DESTINATION")
+fi
 if [[ "${APERTURE_IPAD_DESTINATION:-}" != "none" ]]; then
   APERTURE_IPAD_DESTINATION="${APERTURE_IPAD_DESTINATION:-$(destination_for "iPad Pro 11-inch (M5)" "iPad")}"
   DESTINATIONS+=(-destination "$APERTURE_IPAD_DESTINATION")
 fi
+if [[ ${#DESTINATIONS[@]} -eq 0 ]]; then
+  echo "No simulator to test on: APERTURE_DEVICES is $DEVICES." >&2
+  exit 1
+fi
+
+# On CI, boot the simulators now, while the package tests and the build run: booting one on a
+# shared runner takes minutes. (A desk Mac boots fast and has other work open; it waits.)
+if [[ "${CI:-}" == "true" ]]; then
+  for (( i = 1; i < ${#DESTINATIONS[@]}; i += 2 )); do
+    udid="${DESTINATIONS[$i]##*id=}"
+    [[ "$udid" == "${DESTINATIONS[$i]}" ]] && continue
+    (xcrun simctl boot "$udid" 2>/dev/null; xcrun simctl bootstatus "$udid" >/dev/null 2>&1) &
+  done
+fi
+
+# Seconds on the Mac, no simulator: decoding, sign-in, token refresh, demo data.
+if [[ "${APERTURE_SKIP_PACKAGE_TESTS:-}" != "1" ]]; then
+  swift test --package-path Packages/ApertureKit
+fi
+
+# The generated .pbxproj lists sources explicitly; a file added since the last generate is
+# invisible without this.
+xcodegen generate
+
+# Only some UI test classes (CI's split). The package's tests then run in `swift test` above.
+ONLY=()
+for suite in ${APERTURE_SUITES:-}; do ONLY+=("-only-testing:TinrollUITests/$suite"); done
 
 # On CI (GitHub sets CI=true) a failed UI test gets one more try: a shared runner is about
 # 2.5x slower than a Mac on a desk, and its simulator sometimes times out answering a query.
@@ -81,4 +115,5 @@ xcodebuild -project Tinroll.xcodeproj -scheme Tinroll \
   -derivedDataPath "$DERIVED_DATA" \
   -resultBundlePath "$RESULT_BUNDLE" \
   ${RETRY[@]+"${RETRY[@]}"} \
+  ${ONLY[@]+"${ONLY[@]}"} \
   test

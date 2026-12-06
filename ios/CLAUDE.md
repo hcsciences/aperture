@@ -48,6 +48,12 @@ xcodebuild ... -only-testing:TinrollUITests/LocalServerSignInUITests test \
 
 Never run two `xcodebuild` test runs at once; they fight over the simulator.
 
+CI (`ios.yml`) splits the gate across four Macs at once: iPhone and iPad, each running the
+walkthrough or `DemoMoreUITests` (`APERTURE_DEVICES`, `APERTURE_SUITES`,
+`APERTURE_SKIP_PACKAGE_TESTS` in `test.sh`). Docs, `store/` and `.md` files don't start it. A
+`tinroll-v*` tag reuses that run's result for the same commit (`testflight.yml`'s gate job),
+so push main first, then tag the commit.
+
 The iPhone Duo can't be folded or opened by a script, so the gate skips it. Check it by hand
 after layout changes: open (or fold) the "iPhone Duo" simulator, then run the walkthrough on it
 with `APERTURE_SCREENSHOTS_DIR` (the test captures the largest display). iOS 27 moves the back

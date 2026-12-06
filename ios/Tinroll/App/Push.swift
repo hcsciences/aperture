@@ -83,6 +83,7 @@ extension AppModel {
     /// Turns notifications on (asking iOS first) or off for this device.
     func setNotifications(_ on: Bool) async {
         pushProblem = nil
+        notificationsWanted = on
         guard on else {
             notificationsEnabled = false
             try? await service?.unregisterPush()
@@ -93,9 +94,21 @@ extension AppModel {
         let granted = (try? await center.requestAuthorization(options: [.alert, .badge, .sound])) ?? false
         guard granted else {
             notificationsEnabled = false
+            notificationsWanted = false
             pushProblem = "Notifications are off for Tinroll. Turn them on in the Settings app, under Notifications."
             return
         }
+        notificationsEnabled = true
+        UIApplication.shared.registerForRemoteNotifications()
+    }
+
+    /// Signing in again: if notifications were on before signing out and iOS still allows
+    /// them, turn them back on (a new key; sign-out deleted the old one). iOS isn't asked
+    /// again: if its permission was withdrawn, the toggle simply stays off.
+    func restorePushAfterSignIn() async {
+        guard notificationsWanted, !isDemo else { return }
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        guard settings.authorizationStatus == .authorized else { return }
         notificationsEnabled = true
         UIApplication.shared.registerForRemoteNotifications()
     }
@@ -125,7 +138,8 @@ extension AppModel {
         Task { try? await UNUserNotificationCenter.current().setBadgeCount(count) }
     }
 
-    /// Signing out: this device's key goes, and so do its notifications.
+    /// Signing out: this device's key goes, and so do its notifications. `notificationsWanted`
+    /// stays, for the next sign-in.
     func forgetPush() {
         notificationsEnabled = false
         PushKeyStore().clear()

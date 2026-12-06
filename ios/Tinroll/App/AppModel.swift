@@ -29,9 +29,16 @@ final class AppModel {
     var zoom: ZoomState?
     /// Why notifications couldn't be turned on, for Settings to show.
     var pushProblem: String?
-    /// Whether this person turned notifications on for this device. Kept until sign-out.
+    /// Whether notifications are on for this device and this sign-in. Off at sign-out.
     var notificationsEnabled: Bool = UserDefaults.standard.bool(forKey: "notificationsEnabled") {
         didSet { UserDefaults.standard.set(notificationsEnabled, forKey: "notificationsEnabled") }
+    }
+    /// Whether the person wants notifications on this phone: set by the Settings toggle and
+    /// kept through sign-out, so signing in again turns them back on (as Instagram does).
+    var notificationsWanted: Bool =
+        UserDefaults.standard.object(forKey: "notificationsWanted") as? Bool
+            ?? UserDefaults.standard.bool(forKey: "notificationsEnabled") {
+        didSet { UserDefaults.standard.set(notificationsWanted, forKey: "notificationsWanted") }
     }
 
     private let store: CredentialStore
@@ -58,7 +65,9 @@ final class AppModel {
             return
         }
         if arguments.contains("-signedOut") {
+            // As a real sign-out leaves things: no sign-in, notifications off, no key.
             store.clear()
+            forgetPush()
         }
         guard let credentials = store.load() else {
             phase = .welcome
@@ -73,6 +82,7 @@ final class AppModel {
         try? store.save(credentials)
         activate(credentials)
         await refreshMe()
+        await restorePushAfterSignIn()
     }
 
     private func activate(_ credentials: Credentials) {
