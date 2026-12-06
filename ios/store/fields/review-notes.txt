@@ -1,0 +1,22 @@
+Tinroll is the app for Tinroll servers: self-hosted, open-source photo sharing. People sign in to a server they or someone they trust runs; the server's admins moderate it.
+
+TO SIGN IN
+1. On the welcome screen, tap Agree and continue (the community standards).
+2. Type the server address: tinroll-demo.fly.dev, and tap Connect.
+3. Tap Sign in. The server's own sign-in page opens: use the username and password in the Sign-In Information fields.
+4. Tap Sign in on the consent page. The feed appears.
+The demo server may take up to 20 seconds to wake on the first request.
+
+Or, without a server: tap "Try the demo" on the welcome screen. It runs entirely on the device.
+
+USER-GENERATED CONTENT (Guideline 1.2)
+- Agreement: everyone agrees to the community standards (no tolerance for objectionable content or abusive users) before using the app.
+- Report: the … menu on any post, profile or story, or press and hold a comment or message. Reports go to the server's admins.
+- Block: the … menu on a post, profile or conversation, or after reporting. Blocked accounts are listed in Settings, with Unblock.
+- Moderation: admins see reports in Server admin > Reports on the server's website, where they remove content and suspend accounts. Suspended accounts are signed out everywhere and hidden.
+- The demo server's content is reset to its sample data every day.
+
+ACCOUNT DELETION (Guideline 5.1.1(v))
+Profile > Settings (the menu at the top right) > Delete account. Type the username to confirm. If the sign-in is more than 15 minutes old, the server asks you to sign in again first. Deleting the demo account is real; the demo server restores its sample accounts when one is missing, so it is safe to try.
+
+The app has no in-app purchases, no ads and no tracking.

@@ -1,0 +1,10 @@
+# The walkthrough frames that become App Store screenshots, in upload order: frame|what it shows.
+01-home|The feed, with the stories tray
+03-post|A post with its date stamp and comments
+02-story|A story
+08-reels|Reels
+09-create|Backdating a new post
+10-profile|Your profile grid, each tile dated
+05-thread|A direct message
+06-explore|Explore
+p01-favorites|Favorites: just the people you starred

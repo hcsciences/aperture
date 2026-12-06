@@ -1,0 +1,17 @@
+Tinroll is photo sharing on a server that you run yourself, or that a friend, your family or your club runs for you. Your photos, videos and messages live on that server, not with an advertising company.
+
+It works the way you'd expect: a feed of the people you follow, stories that last a day, highlights, reels, comments and replies, likes, saved collections, direct messages and group chats, search, hashtags and places, and notifications when something happens.
+
+DATES THAT MEAN SOMETHING
+Every post carries a date stamp, like a print from a film camera. Backdate a scan to the summer it was taken and it lands in its place on your profile, or schedule a post for next week and it appears on its own.
+
+YOUR SERVER, YOUR RULES
+The server's admins decide who can join, and by default a server shows nothing to people without an account. There are no ads, no tracking and no algorithm deciding what you see.
+
+SAFE BY DESIGN
+Report a post, comment, story, message or account to your server's admins, and block anyone you don't want to hear from. Sign-in happens on your server's own page, so Tinroll never sees your password.
+
+TRY IT FIRST
+No server yet? The demo on the welcome screen runs entirely on your phone, with a small sample network to explore.
+
+Tinroll needs a Tinroll server to sign in to. The server is free and open source, and runs on a small computer at home or a low-cost cloud server.
