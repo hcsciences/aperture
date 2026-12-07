@@ -5,7 +5,7 @@ TO SIGN IN
 2. Type the server address: tinroll-demo.fly.dev, and tap Connect.
 3. Tap Sign in. The server's own sign-in page opens: use the username and password in the Sign-In Information fields.
 4. Tap Sign in on the consent page. The feed appears.
-The demo server may take up to 20 seconds to wake on the first request.
+The demo server may take up to a minute to wake on the first request; if Connect times out, tap it again.
 
 Or, without a server: tap "Try the demo" on the welcome screen. It runs entirely on the device.
 
